@@ -20,10 +20,16 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data ? e.data.json() : {} } catch { d = { title: 'تذكير', body: e.data && e.data.text() } }
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(() => {
-    return self.registration.showNotification(d.title || 'أكاديمية بدران', { body: d.body || '', icon: 'icon.svg', badge: 'icon.svg', dir: 'rtl', lang: 'ar', tag: (d.link || 'reminder') + '-' + (d.body || '') })
+    return self.registration.showNotification(d.title || 'أكاديمية بدران', { body: d.body || '', icon: 'icon.svg', badge: 'icon.svg', dir: 'rtl', lang: 'ar', tag: (d.link || 'reminder') + '-' + (d.body || ''), data: { link: d.link || '' } })
   }))
 })
 self.addEventListener('notificationclick', (e) => {
   e.notification.close()
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => cs.length ? cs[0].focus() : self.clients.openWindow('./')))
+  const lk = (e.notification.data && e.notification.data.link) || ''
+  // Deep links: a call notification opens the incoming call; a chat notification opens that chat.
+  const url = lk.startsWith('call:') ? './?call=' + lk.slice(5) : lk.startsWith('chat:') ? './?chat=' + lk.slice(5) : './'
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
+    if (cs.length) { cs[0].focus(); cs[0].navigate(url); return undefined }
+    return self.clients.openWindow(url)
+  }))
 })
