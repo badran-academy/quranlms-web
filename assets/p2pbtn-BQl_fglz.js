@@ -1,0 +1,1 @@
+import{D as e,_ as t,d as n,y as r}from"./index-B8JXhY2U.js";e();var i=r();function a({sid:e,name:r,lang:a,small:o}){let{role:s}=t();return[`admin`,`supervisor`,`teacher`,`assistant`].includes(s),(0,i.jsx)(n,{small:o,sid:e,name:r,lang:a})}export{a as t};
