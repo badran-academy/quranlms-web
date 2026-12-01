@@ -1,4 +1,4 @@
-import{D as e,T as t,k as n,t as r,y as i}from"./index-DjpQgQVo.js";import{t as a}from"./quran-data-CM-gdOvr.js";var o=n(e(),1),s=i(),c=`https://api.quranpedia.net/v1`,l=new Map,u=e=>(l.has(e)||l.set(e,fetch(e).then(e=>{if(!e.ok)throw Error(e.status===429?`كتير طلبات، استنى دقيقة وجرب`:`تعذر التحميل`);return e.json()}).catch(t=>{throw l.delete(e),t})),l.get(e)),d={tafsir:[3,2012,136,4,2,272,160,70,18],e3rab:[316,318,309,1772,180]},f=e=>(new DOMParser().parseFromString(String(e||``).replace(/<br\s*\/?>/gi,`
+import{D as e,T as t,k as n,t as r,y as i}from"./index-CMiU2Zdx.js";import{t as a}from"./quran-data-CM-gdOvr.js";var o=n(e(),1),s=i(),c=`https://api.quranpedia.net/v1`,l=new Map,u=e=>(l.has(e)||l.set(e,fetch(e).then(e=>{if(!e.ok)throw Error(e.status===429?`كتير طلبات، استنى دقيقة وجرب`:`تعذر التحميل`);return e.json()}).catch(t=>{throw l.delete(e),t})),l.get(e)),d={tafsir:[3,2012,136,4,2,272,160,70,18],e3rab:[316,318,309,1772,180]},f=e=>(new DOMParser().parseFromString(String(e||``).replace(/<br\s*\/?>/gi,`
 `).replace(/<\/(p|h\d|div|li)>/gi,`
 `),`text/html`).body.textContent||``).replace(/[ \t]+\n/g,`
 `).replace(/\n{3,}/g,`
