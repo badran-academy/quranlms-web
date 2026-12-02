@@ -1,13 +1,22 @@
 // Offline-friendly cache: hashed static files are cached forever (fast repeat loads on a weak connection).
 // The page shell is served from the saved copy and refreshed in the background. Database data is never cached.
-const V = 'v9'
+const V = 'v10'
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())
 ))
 self.addEventListener('fetch', (e) => {
   const r = e.request, u = new URL(r.url)
-  if (r.method !== 'GET' || u.origin !== location.origin) return
+  if (r.method !== 'GET') return
+  // Mushaf page fonts (Quran Foundation): static files, cache forever for offline reading.
+  if (u.hostname === 'verses.quran.foundation') {
+    e.respondWith(caches.open('quran-fonts-v1').then(async (c) => {
+      const hit = await c.match(r); if (hit) return hit
+      const res = await fetch(r); if (res.ok) c.put(r, res.clone()); return res
+    }))
+    return
+  }
+  if (u.origin !== location.origin) return
   if (u.pathname.includes('/assets/')) {
     e.respondWith(caches.open(V).then(async (c) => {
       const hit = await c.match(r); if (hit) return hit
