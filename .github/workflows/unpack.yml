@@ -1,5 +1,6 @@
 name: unpack
 on:
+  workflow_dispatch:
   push:
     paths: ['dist.b64', 'dist2.b64', 'maun.b64']
 permissions:
