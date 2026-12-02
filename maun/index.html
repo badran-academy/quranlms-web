@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تفسير سورة الماعون بالصوت</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#0f1a17;color:#f3efe2;font-family:"Amiri","Noto Naskh Arabic","Traditional Arabic",serif;line-height:1.9}
+header{padding:20px 16px 10px;text-align:center}
+h1{margin:0;font-size:26px;color:#e8c872}
+header p{margin:4px 0 0;font-size:15px;color:#b9c9c1}
+.bar{position:sticky;top:0;z-index:5;background:#0f1a17;padding:10px 12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;border-bottom:1px solid #26382f}
+.seg{display:flex;border:1px solid #3b5a4b;border-radius:999px;overflow:hidden}
+.seg button{background:none;border:0;color:#cfe0d6;padding:8px 18px;font:inherit;font-size:17px}
+.seg button.on{background:#2e7d5b;color:#fff}
+.play{background:#e8c872;color:#1b1b1b;border:0;border-radius:999px;padding:8px 18px;font:inherit;font-size:17px;font-weight:bold}
+main{padding:12px;max-width:640px;margin:0 auto}
+.card{background:#16261f;border:2px solid #22382e;border-radius:16px;padding:14px 16px;margin:10px 0;display:flex;gap:12px;align-items:center}
+.card.now{border-color:#e8c872;background:#1d3328}
+.card .txt{flex:1}
+.card .ayah{font-size:24px;line-height:2.1;color:#fff}
+.card .label{font-size:15px;color:#b9c9c1}
+.num{display:inline-block;min-width:28px;height:28px;line-height:28px;text-align:center;border:1px solid #e8c872;border-radius:50%;font-size:14px;color:#e8c872;margin-inline-start:6px}
+.ico{width:46px;height:46px;border-radius:50%;background:#2e7d5b;color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;flex:none}
+.card.now .ico{background:#e8c872;color:#222}
+footer{text-align:center;color:#8aa196;font-size:13px;padding:18px 0 28px}
+</style>
+</head>
+<body>
+<header>
+<h1>تفسير سورة الماعون</h1>
+<p>اضغط على الآية لتسمع تفسيرها</p>
+</header>
+<div class="bar">
+<div class="seg"><button id="bMsa" class="on">فصحى</button><button id="bEgy">عامية</button></div>
+<button class="play" id="bAll">▶ تشغيل السورة كاملة</button>
+</div>
+<main id="list"></main>
+<footer>الشيخ محمد بدران · أكاديمية بدران · نسخة تجريبية</footer>
+<audio id="au" preload="none"></audio>
+<script>
+var items=[
+{t:"مقدمة",l:"مقدمة"},
+{t:"أَرَأَيْتَ الَّذِي يُكَذِّبُ بِالدِّينِ"},
+{t:"فَذَٰلِكَ الَّذِي يَدُعُّ الْيَتِيمَ"},
+{t:"وَلَا يَحُضُّ عَلَىٰ طَعَامِ الْمِسْكِينِ"},
+{t:"فَوَيْلٌ لِّلْمُصَلِّينَ"},
+{t:"الَّذِينَ هُمْ عَن صَلَاتِهِمْ سَاهُونَ"},
+{t:"الَّذِينَ هُمْ يُرَاءُونَ"},
+{t:"وَيَمْنَعُونَ الْمَاعُونَ"},
+{t:"خاتمة",l:"خاتمة"}
+];
+var mode="msa",cur=-1,chain=false;
+var au=document.getElementById("au"),list=document.getElementById("list");
+items.forEach(function(it,i){
+ var d=document.createElement("div");d.className="card";d.id="c"+i;
+ var h=it.l?'<div class="label">'+it.l+'</div>':'<div class="ayah">'+it.t+'<span class="num">'+i+'</span></div><div class="label">تفسير الآية '+i+'</div>';
+ d.innerHTML='<div class="txt">'+h+'</div><div class="ico" id="i'+i+'">▶</div>';
+ d.onclick=function(){chain=false;toggle(i)};
+ list.appendChild(d);
+});
+function setNow(i){
+ items.forEach(function(_,k){var c=document.getElementById("c"+k);c.classList.toggle("now",k===i);document.getElementById("i"+k).textContent=(k===i&&!au.paused)?"❚❚":"▶"});
+}
+function play(i){cur=i;au.src="audio/maun-"+mode+"-"+i+".m4a";au.play();setNow(i);document.getElementById("c"+i).scrollIntoView({block:"center",behavior:"smooth"})}
+function toggle(i){if(cur===i&&au.src&&!au.ended){au.paused?au.play():au.pause();setNow(i)}else play(i)}
+au.onplay=au.onpause=function(){setNow(cur)};
+au.onended=function(){if(chain&&cur<items.length-1)play(cur+1);else{chain=false;setNow(-1);cur=-1;bAll.textContent="▶ تشغيل السورة كاملة"}};
+var bAll=document.getElementById("bAll");
+bAll.onclick=function(){
+ if(chain&&!au.paused){au.pause();bAll.textContent="▶ تكملة";return}
+ if(chain&&au.paused){au.play();bAll.textContent="❚❚ إيقاف مؤقت";return}
+ chain=true;bAll.textContent="❚❚ إيقاف مؤقت";play(0)};
+function setMode(m){mode=m;bMsa.classList.toggle("on",m==="msa");bEgy.classList.toggle("on",m==="egy");
+ if(cur>=0){var t=au.currentTime,w=!au.paused;play(cur);if(!w)au.pause()}}
+var bMsa=document.getElementById("bMsa"),bEgy=document.getElementById("bEgy");
+bMsa.onclick=function(){setMode("msa")};bEgy.onclick=function(){setMode("egy")};
+</script>
+</body>
+</html>
