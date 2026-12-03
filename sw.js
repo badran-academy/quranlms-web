@@ -19,6 +19,14 @@ self.addEventListener('fetch', (e) => {
     return
   }
   if (u.origin !== location.origin) return
+  // Same-origin images (logos / icons): cache after the first load so the home screen and splash look right offline.
+  if (/\.(png|svg|webp)$/.test(u.pathname)) {
+    e.respondWith(caches.open(ASSETS).then(async (c) => {
+      const hit = await c.match(r); if (hit) return hit
+      try { const res = await fetch(r); if (res.ok) c.put(r, res.clone()); return res } catch { return Response.error() }
+    }))
+    return
+  }
   if (u.pathname.includes('/assets/')) {
     e.respondWith(caches.open(ASSETS).then(async (c) => {
       const hit = await c.match(r); if (hit) return hit
