@@ -1,9 +1,11 @@
 // Offline-friendly cache: hashed static files are cached forever (fast repeat loads on a weak connection).
 // The page shell is served from the saved copy and refreshed in the background. Database data is never cached.
-const V = 'v10'
+// Shell and hashed bundles are cached separately, so an app update only drops the tiny shell and keeps the big unchanged bundles (see main.jsx).
+const SHELL = 'qlms-shell-v1'
+const ASSETS = 'qlms-assets-v1'
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => e.waitUntil(
-  caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())
+  caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== SHELL && k !== ASSETS && k !== 'quran-fonts-v1').map((k) => caches.delete(k)))).then(() => self.clients.claim())
 ))
 self.addEventListener('fetch', (e) => {
   const r = e.request, u = new URL(r.url)
@@ -18,13 +20,13 @@ self.addEventListener('fetch', (e) => {
   }
   if (u.origin !== location.origin) return
   if (u.pathname.includes('/assets/')) {
-    e.respondWith(caches.open(V).then(async (c) => {
+    e.respondWith(caches.open(ASSETS).then(async (c) => {
       const hit = await c.match(r); if (hit) return hit
       const res = await fetch(r); if (res.ok) c.put(r, res.clone()); return res
     }))
   } else if (r.mode === 'navigate') {
     // Page shell: show the saved copy at once and refresh it in the background (the app reloads itself once when a new version is found, see main.jsx).
-    e.respondWith(caches.open(V).then(async (c) => {
+    e.respondWith(caches.open(SHELL).then(async (c) => {
       const hit = await c.match(r)
       const net = fetch(r, { cache: 'no-store' }).then((res) => { if (res.ok) c.put(r, res.clone()); return res })
       if (hit) { e.waitUntil(net.catch(() => {})); return hit }
