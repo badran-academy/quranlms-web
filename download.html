@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تحميل مصحف أكاديمية بدران</title>
+<style>body{font-family:system-ui,"Noto Sans Arabic",Tahoma,sans-serif;background:#f3ead0;color:#222;margin:0;padding:24px;text-align:center}
+h1{font-size:24px;color:#1b5e20}a.b{display:inline-block;margin:16px 0;padding:16px 28px;background:#1b7a3d;color:#fff;border-radius:14px;font-size:20px;text-decoration:none;font-weight:700}
+p{font-size:16px;line-height:1.9}small{color:#666}</style></head><body>
+<h1>📖 مصحف أكاديمية بدران</h1>
+<p>حمّل مصحف أكاديمية بدران، وانفع نفسك بالحفظ والمراجعة</p>
+<p id="s">جاري البحث عن آخر نسخة…</p>
+<a id="a" class="b" style="display:none" href="#">⬇ تحميل التطبيق</a>
+<p><small id="v"></small></p>
+<p><small>أو افتح المصحف على الموقع مباشرة: <a href="./?app=mushaf">فتح المصحف</a></small></p>
+<script>
+(async()=>{
+ const R='https://github.com/badran-academy/quranlms-web/releases';
+ const s=document.getElementById('s'),a=document.getElementById('a'),v=document.getElementById('v');
+ try{
+  const r=await fetch('https://api.github.com/repos/badran-academy/quranlms-web/releases?per_page=30');
+  if(!r.ok)throw 0;
+  const list=await r.json();
+  let best=null;
+  for(const rel of list){ if(rel.draft)continue;
+   const as=(rel.assets||[]).filter(x=>/mushaf/i.test(x.name)&&/\.apk$/i.test(x.name));
+   if(as.length){const t=Date.parse(rel.published_at||rel.created_at);if(!best||t>best.t)best={t,url:as[0].browser_download_url,name:rel.name||rel.tag_name}}
+  }
+  if(!best)throw 0;
+  a.href=best.url;a.style.display='inline-block';s.textContent='آخر نسخة جاهزة للتحميل';v.textContent=best.name;
+  setTimeout(()=>{location.href=best.url},800);
+ }catch(e){s.innerHTML='تعذر جلب آخر نسخة تلقائيًا. <a href="'+R+'">افتح صفحة الإصدارات</a> وحمّل آخر ملف مصحف.';}
+})();
+</script></body></html>
