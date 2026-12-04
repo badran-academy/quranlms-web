@@ -11,6 +11,11 @@ p{font-size:16px;line-height:1.9}small{color:#666}</style></head><body>
 <p><small id="v"></small></p>
 <p><small>أو افتح المصحف على الموقع مباشرة: <a href="./?app=mushaf">فتح المصحف</a></small></p>
 <script>
+// Share-link counter: only when the page was opened with ?s=share. Fire and forget: a failure never blocks the download.
+const COUNT_KEY='share-mushaf';let counted=false;
+function countShare(){try{if(counted||new URLSearchParams(location.search).get('s')!=='share')return;counted=true;fetch('https://abacus.jasoncameron.dev/hit/badran-quranlms/'+COUNT_KEY,{keepalive:true,mode:'cors'}).catch(()=>{})}catch(e){}}
+</script>
+<script>
 (async()=>{
  const R='https://github.com/badran-academy/quranlms-web/releases';
  const s=document.getElementById('s'),a=document.getElementById('a'),v=document.getElementById('v');
@@ -25,7 +30,7 @@ p{font-size:16px;line-height:1.9}small{color:#666}</style></head><body>
   }
   if(!best)throw 0;
   a.href=best.url;a.style.display='inline-block';s.textContent='آخر نسخة جاهزة للتحميل';v.textContent=best.name;
-  setTimeout(()=>{location.href=best.url},800);
+  a.addEventListener('click',countShare);setTimeout(()=>{countShare();location.href=best.url},800);
  }catch(e){s.innerHTML='تعذر جلب آخر نسخة تلقائيًا. <a href="'+R+'">افتح صفحة الإصدارات</a> وحمّل آخر ملف مصحف.';}
 })();
 </script></body></html>
