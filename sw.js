@@ -3,7 +3,14 @@
 // Shell and hashed bundles are cached separately, so an app update only drops the tiny shell and keeps the big unchanged bundles (see main.jsx).
 const SHELL = 'qlms-shell-v1'
 const ASSETS = 'qlms-assets-v1'
-self.addEventListener('install', () => self.skipWaiting())
+// Save the page shell at install, so a later open never has to wait for the network (slow LTE used to end on the "no connection" screen).
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(SHELL).then(async (c) => {
+    const base = self.registration.scope
+    for (const u of [base, base + '?app=mushaf']) { try { if (!(await c.match(u))) { const r = await fetch(u, { cache: 'no-store' }); if (r.ok) await c.put(u, r) } } catch { /* offline: next install */ } }
+  }).catch(() => {}))
+  self.skipWaiting()
+})
 self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== SHELL && k !== ASSETS && k !== 'quran-fonts-v1').map((k) => caches.delete(k)))).then(() => self.clients.claim())
 ))
@@ -33,12 +40,25 @@ self.addEventListener('fetch', (e) => {
       const res = await fetch(r); if (res.ok) c.put(r, res.clone()); return res
     }))
   } else if (r.mode === 'navigate') {
-    // Page shell: show the saved copy at once and refresh it in the background (the app reloads itself once when a new version is found, see main.jsx).
+    // Page shell: show the saved copy at once. In the background fetch the new shell AND the bundles it needs, and only then replace the saved
+    // copy, so the next open never waits on the network for a file it does not have (the app reloads itself once for a new version, see main.jsx).
     e.respondWith(caches.open(SHELL).then(async (c) => {
       const hit = await c.match(r)
-      const net = fetch(r, { cache: 'no-store' }).then((res) => { if (res.ok) c.put(r, res.clone()); return res })
-      if (hit) { e.waitUntil(net.catch(() => {})); return hit }
-      return net.catch(() => caches.match(r))
+      const net = fetch(r, { cache: 'no-store' }).then((res) => ({ res, copy: res.clone() }))
+      const upd = net.then(async ({ copy }) => {
+        if (!copy.ok) return
+        const t = await copy.clone().text()
+        const a = await caches.open(ASSETS)
+        for (const f of new Set(t.match(/assets\/[A-Za-z0-9_.-]+\.(?:js|css)/g) || [])) {
+          const u = new URL(f, self.registration.scope).href
+          if (!(await a.match(u))) { const x = await fetch(u); if (!x.ok) return; await a.put(u, x) }
+        }
+        await c.put(r, copy)
+      }).catch(() => {})
+      e.waitUntil(upd)
+      if (hit) return hit
+      const slow = new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 15000))
+      return Promise.race([net.then((x) => x.res), slow]).catch(async () => (await caches.match(r)) || (await caches.match(self.registration.scope)) || net.then((x) => x.res))
     }))
   }
 })
