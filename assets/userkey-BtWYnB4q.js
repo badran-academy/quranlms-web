@@ -1,1 +1,0 @@
-var e=``,t=t=>{e=t||``},n=t=>e?`u:`+e+`:`+t:t;export{n,t};
