@@ -33,25 +33,25 @@ jobs:
         run: |
           mkdir -p out
           python3 - <<'PY'
-import json, os, subprocess, hashlib, sys
-want = os.environ.get('INPUTS_SURAHS', 'all')
-rows = json.load(open('list.json'))
-if want.strip() != 'all':
-    keep = {int(x) for x in want.split()}
-    rows = [r for r in rows if r['surah'] in keep]
-man = []
-for r in rows:
-    name = r['url'].rsplit('/', 1)[-1]
-    path = os.path.join('out', name)
-    if not os.path.exists(path):
-        subprocess.run(['curl', '-fL', '--retry', '5', '--retry-delay', '3', '-o', path, r['url']], check=True)
-    size = os.path.getsize(path)
-    h = hashlib.sha256(open(path, 'rb').read()).hexdigest()
-    man.append({'surah': r['surah'], 'file': name, 'bytes': size, 'sha256': h, 'origin': r['url'], 'credit': r.get('credit', '')})
-    print(r['surah'], name, size, flush=True)
-json.dump(man, open('out/manifest.json', 'w'), ensure_ascii=False, indent=1)
-print('files', len(man), 'total bytes', sum(x['bytes'] for x in man))
-PY
+          import json, os, subprocess, hashlib, sys
+          want = os.environ.get('INPUTS_SURAHS', 'all')
+          rows = json.load(open('list.json'))
+          if want.strip() != 'all':
+              keep = {int(x) for x in want.split()}
+              rows = [r for r in rows if r['surah'] in keep]
+          man = []
+          for r in rows:
+              name = r['url'].rsplit('/', 1)[-1]
+              path = os.path.join('out', name)
+              if not os.path.exists(path):
+                  subprocess.run(['curl', '-fL', '--retry', '5', '--retry-delay', '3', '-o', path, r['url']], check=True)
+              size = os.path.getsize(path)
+              h = hashlib.sha256(open(path, 'rb').read()).hexdigest()
+              man.append({'surah': r['surah'], 'file': name, 'bytes': size, 'sha256': h, 'origin': r['url'], 'credit': r.get('credit', '')})
+              print(r['surah'], name, size, flush=True)
+          json.dump(man, open('out/manifest.json', 'w'), ensure_ascii=False, indent=1)
+          print('files', len(man), 'total bytes', sum(x['bytes'] for x in man))
+          PY
         env:
           INPUTS_SURAHS: ${{ inputs.surahs }}
 
