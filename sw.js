@@ -66,7 +66,7 @@ self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data ? e.data.json() : {} } catch { d = { title: 'تذكير', body: e.data && e.data.text() } }
   const lk = typeof d.link === 'string' ? d.link : ''
   const isCall = lk.startsWith('call:')
-  e.waitUntil(self.registration.showNotification(d.title || 'أكاديمية بدران', {
+  e.waitUntil(self.registration.showNotification(d.title || 'بدران', {
     body: d.body || '',
     icon: 'icon-192.png',
     badge: 'icon-192.png',
