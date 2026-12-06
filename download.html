@@ -18,6 +18,20 @@ p{font-size:16px;line-height:1.9}
 <li>لو قال "التطبيق غير مثبت": امسح الملف اللي نزل وحمّله تاني على نت ثابت.</li>
 </ol></details>
 <p><small id="v"></small></p>
+<div id="st" style="max-width:360px;margin:10px auto;font-size:14px;line-height:1.9;background:#fff;border:1px solid #e3d7b5;border-radius:12px;padding:10px 14px;display:none"></div>
+<script>
+// أرقام التثبيت (قراءة فقط): عدد الأجهزة اللي ثبّتت، النشِطة آخر أسبوع، والنسخة القديمة/الجديدة. لو فشلت مش بتظهر.
+(async()=>{try{
+ const K='sb_publishable_DMd9EaBCYomsCtVw2Xfv7g_u66hJ01q';
+ const r=await fetch('https://cepwwgtnfefljgwmrwma.supabase.co/rest/v1/app_install_stats?select=*',{headers:{apikey:K,Authorization:'Bearer '+K}});
+ if(!r.ok)return; const j=(await r.json())[0]; if(!j)return;
+ const n=(x)=>Number(x||0).toLocaleString('ar-EG');
+ const el=document.getElementById('st');
+ el.innerHTML='<b>'+n(j.total)+'</b> جهاز ثبّت التطبيق<br><b>'+n(j.active7)+'</b> فتحوه آخر أسبوع<br>على النسخة الجديدة: <b>'+n(j.active_new)+'</b> · على القديمة: <b>'+n(j.active_old)+'</b>';
+ el.style.display='block';
+}catch(e){}})();
+</script>
+
 <p><small>أو افتح المصحف على الموقع مباشرة: <a href="./?app=mushaf">فتح المصحف</a></small></p>
 <script>
 // Share-link counter: only when the page was opened with ?s=share. Fire and forget: a failure never blocks the download.
