@@ -1,0 +1,1 @@
+export{n as DownloadBody,r as dlAyahs}from"./mushaf-7BM40-52.js";
