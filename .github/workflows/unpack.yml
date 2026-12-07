@@ -5,17 +5,54 @@ on:
     paths: ['dist.b64', 'dist2.b64', 'maun.b64']
 permissions:
   contents: write
+concurrency:
+  group: unpack
+  cancel-in-progress: false
 jobs:
   u:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          set -e
-          cat dist.b64 dist2.b64 2>/dev/null | base64 -d > d.zip
-          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github ! -name dist.b64 ! -name dist2.b64 ! -name d.zip ! -name maun.b64 ! -name maun -exec rm -rf {} +
-          unzip -q -o d.zip
-          rm d.zip
-          (base64 -d maun.b64 > m.zip 2>/dev/null && unzip -q -o m.zip -d maun && rm m.zip) || true
+      - name: verify archive before touching the site
+        run: |
+          set -euo pipefail
+          for f in dist.b64 dist2.b64; do
+            if [ ! -s "$f" ]; then
+              echo "::error::$f is missing or empty - nothing published, site untouched"
+              exit 1
+            fi
+            tr -d '\r\n' < "$f" > "/tmp/$f.one"
+            if [ $(( $(wc -c < "/tmp/$f.one") % 4 )) -ne 0 ]; then
+              echo "::error::$f is incomplete base64 - site untouched"
+              exit 1
+            fi
+            if LC_ALL=C grep -qE '[^A-Za-z0-9+/=]' "/tmp/$f.one"; then
+              echo "::error::$f is not valid base64 - site untouched"
+              exit 1
+            fi
+          done
+          cat /tmp/dist.b64.one /tmp/dist2.b64.one | base64 -d > /tmp/d.zip
+          if [ "$(head -c 4 /tmp/d.zip | od -An -tx1 | tr -d ' \n')" != "504b0304" ]; then
+            echo "::error::the two halves do not join into a zip - site untouched"
+            exit 1
+          fi
+          if ! unzip -tq /tmp/d.zip > /dev/null; then
+            echo "::error::the archive is corrupt - site untouched"
+            exit 1
+          fi
+          rm -rf /tmp/site && mkdir -p /tmp/site && unzip -q -o /tmp/d.zip -d /tmp/site
+          if [ ! -f /tmp/site/index.html ]; then
+            echo "::error::the archive has no index.html - site untouched"
+            exit 1
+          fi
+          echo "archive ok: $(find /tmp/site -type f | wc -l) files"
+      - name: swap in the verified site
+        run: |
+          set -euo pipefail
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github ! -name dist.b64 ! -name dist2.b64 ! -name maun.b64 ! -name maun -exec rm -rf {} +
+          cp -a /tmp/site/. .
+          if [ -s maun.b64 ]; then
+            base64 -d maun.b64 > /tmp/m.zip && unzip -q -o /tmp/m.zip -d maun || true
+          fi
           git config user.name "bot"; git config user.email "bot@users.noreply.github.com"
           git add -A; git commit -m "Update site" || true; git push
