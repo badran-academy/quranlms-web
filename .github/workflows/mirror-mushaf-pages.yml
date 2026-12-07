@@ -34,6 +34,7 @@ jobs:
         run: |
           set -uo pipefail
           mkdir -p pages/madinah-1441
+          echo "gs: $(gs --version 2>&1 | head -1)"
           python3 - <<'PY' 2>&1 | tee /tmp/render.log
           import glob, os, subprocess
           from PIL import Image
@@ -55,6 +56,7 @@ jobs:
           PY
           rc=${PIPESTATUS[0]}
           echo "render exit $rc"
+          if [ "$rc" -ne 0 ]; then cp /tmp/render.log ci-log.txt; fi
           exit $rc
       - name: commit the pages
         run: |
@@ -62,11 +64,13 @@ jobs:
           git config user.name "bot"; git config user.email "bot@users.noreply.github.com"
           git add pages
           git commit -m "pages: printed edition 1441 images" || true
-          git push || (git pull --rebase --autostash && git push)
+          git push origin HEAD:main
       - name: keep the log if it failed
         if: failure()
         run: |
           set -uo pipefail
           { echo "== tail of render log"; tail -c 6000 /tmp/render.log 2>/dev/null; } > ci-log.txt
           git config user.name "bot"; git config user.email "bot@users.noreply.github.com"
-          git add ci-log.txt; git commit -m "ci: failure log" || true; git push || true
+          git add ci-log.txt
+          git commit -m "ci: failure log" || true
+          git push origin HEAD:main || true
