@@ -2,7 +2,7 @@
 // The page shell is served from the saved copy and refreshed in the background. Database data is never cached.
 // Shell and hashed bundles are cached separately, so an app update only drops the tiny shell and keeps the big unchanged bundles (see main.jsx).
 const SHELL = 'qlms-shell-v3'
-const ASSETS = 'qlms-assets-v11'
+const ASSETS = 'qlms-assets-v12'
 // Save the page shell at install, so a later open never has to wait for the network (slow LTE used to end on the "no connection" screen).
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then(async (c) => {
