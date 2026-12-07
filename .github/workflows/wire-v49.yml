@@ -1,0 +1,30 @@
+name: wire v49
+on:
+  push:
+    paths:
+      - '.github/workflows/wire-v49.yml'
+permissions:
+  contents: write
+concurrency:
+  group: unpack
+  cancel-in-progress: false
+jobs:
+  w:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: point the app at the new chunk
+        run: |
+          set -euo pipefail
+          sed -i 's/mushaf-Kd8Wq3\.js/mushaf-efb024ce.js/g' index.html assets-list.json assets/*.js
+          sed -i 's/qlms-shell-v48/qlms-shell-v49/; s/qlms-assets-v48/qlms-assets-v49/' sw.js
+          grep -n "const SHELL" sw.js
+          grep -n "const ASSETS" sw.js
+          echo "refs: $(grep -rl 'mushaf-efb024ce.js' . | wc -l)"
+      - name: commit
+        run: |
+          set -euo pipefail
+          git config user.name "bot"; git config user.email "bot@users.noreply.github.com"
+          git add -A
+          git commit -m "wire v49: new mushaf chunk, sw v49"
+          git push
