@@ -27,7 +27,7 @@
         }
         window.addEventListener('error', function(e){
           var t=e.target;
-          if(t&&t!==window&&(t.tagName==='SCRIPT'||t.tagName==='LINK')) fail('ملف من التطبيق ما نزلش. اضغط تحديث وهيرجع يشتغل.');
+          if(t&&t!==window&&(t.tagName==='SCRIPT'||(t.tagName==='LINK'&&/modulepreload|stylesheet/i.test(t.getAttribute('rel')||'')))) fail('ملف من التطبيق ما نزلش. اضغط تحديث وهيرجع يشتغل.');
           else if(t===window&&e.message&&/import|module|chunk/i.test(e.message)) fail('ملف من التطبيق ما نزلش. اضغط تحديث وهيرجع يشتغل.');
         }, true);
         function fmt(e){
@@ -93,7 +93,7 @@
         }, 12000);
       })();
     </script>
-    <script type="module" crossorigin src="./assets/index-Cq4Tz9.js"></script>
+    <script type="module" crossorigin src="./assets/index-85a060be.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BLXQ4ufn.js">
     <link rel="modulepreload" crossorigin href="./assets/vendor-react-D0RUMPTR.js">
     <link rel="modulepreload" crossorigin href="./assets/vendor-supabase-CJ_NMJDM.js">
