@@ -1,8 +1,8 @@
 // Offline-friendly cache: hashed static files are cached forever (fast repeat loads on a weak connection).
 // The page shell is served from the saved copy and refreshed in the background. Database data is never cached.
 // Shell and hashed bundles are cached separately, so an app update only drops the tiny shell and keeps the big unchanged bundles (see main.jsx).
-const SHELL = 'qlms-shell-v35'
-const ASSETS = 'qlms-assets-v35'
+const SHELL = 'qlms-shell-v36'
+const ASSETS = 'qlms-assets-v36'
 // Save the page shell at install, so a later open never has to wait for the network (slow LTE used to end on the "no connection" screen).
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then(async (c) => {
@@ -44,6 +44,19 @@ self.addEventListener('fetch', (e) => {
     // copy, so the next open never waits on the network for a file it does not have (the app reloads itself once for a new version, see main.jsx).
     e.respondWith(caches.open(SHELL).then(async (c) => {
       const hit = await c.match(r)
+      // A saved shell is only usable if every bundle it asks for is still in the cache; otherwise it
+      // would boot into a dead module fetch and a blank screen. Stale shell -> go to the network.
+      let usable = hit
+      if (hit) {
+        try {
+          const t0 = await hit.clone().text()
+          const a0 = await caches.open(ASSETS)
+          for (const f of new Set(t0.match(/assets\/[A-Za-z0-9_.-]+\.(?:js|css)/g) || [])) {
+            const u0 = new URL(f, self.registration.scope).href
+            if (!(await a0.match(u0))) { usable = null; break }
+          }
+        } catch { usable = null }
+      }
       const net = fetch(r, { cache: 'no-store' }).then((res) => ({ res, copy: res.clone() }))
       const upd = net.then(async ({ copy }) => {
         if (!copy.ok) return
@@ -56,7 +69,7 @@ self.addEventListener('fetch', (e) => {
         await c.put(r, copy)
       }).catch(() => {})
       e.waitUntil(upd)
-      if (hit) return hit
+      if (usable) return usable
       const slow = new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 15000))
       return Promise.race([net.then((x) => x.res), slow]).catch(async () => (await caches.match(r)) || (await caches.match(self.registration.scope)) || net.then((x) => x.res))
     }))

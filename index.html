@@ -11,6 +11,38 @@
     <meta name="theme-color" content="#0f766e" />
     <title>أكاديمية بدران</title>
   <style>#splash{color:#14532d;background:#f3eee4;flex-direction:column;justify-content:center;align-items:center;gap:14px;min-height:100vh;font-family:system-ui,sans-serif;display:flex}#splash img{border-radius:20px;width:84px;height:84px}#splash b{font-size:20px}#splash i{background:#d9d2bf;border-radius:2px;width:120px;height:4px;display:block;position:relative;overflow:hidden}#splash i:after{content:"";background:#15803d;border-radius:2px;width:40%;animation:1s ease-in-out infinite alternate sp;position:absolute;inset:0 auto 0 0}@keyframes sp{to{transform:translate(150%)}}</style>
+    <script>
+      (function(){
+        var shown=false;
+        function fail(msg){
+          if(shown)return; shown=true;
+          var s=document.getElementById('splash'); if(s) s.style.display='none';
+          var d=document.createElement('div'); d.id='qf-boot-fail';
+          d.setAttribute('style','position:fixed;inset:0;background:#f3eee4;color:#14532d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-family:system-ui,sans-serif;z-index:99999;direction:rtl');
+          d.innerHTML='<b style="font-size:19px">الصفحة محتاجة تحديث</b><div style="font-size:15px;line-height:1.6;color:#3f3f46">'+msg+'</div>';
+          var b=document.createElement('button');
+          b.textContent='تحديث'; b.setAttribute('style','font:inherit;font-size:17px;padding:12px 34px;border:0;border-radius:12px;background:#15803d;color:#fff;cursor:pointer');
+          b.onclick=function(){ location.reload() };
+          var c=document.createElement('button');
+          c.textContent='مسح الملفات القديمة وإعادة التحميل'; c.setAttribute('style','font:inherit;font-size:13px;padding:8px 14px;border:1px solid #15803d;border-radius:10px;background:transparent;color:#15803d;cursor:pointer');
+          c.onclick=function(){ c.disabled=true; c.textContent='لحظة…'; Promise.resolve().then(function(){ return navigator.serviceWorker&&navigator.serviceWorker.getRegistrations?navigator.serviceWorker.getRegistrations():[] }).then(function(rs){ return Promise.all(rs.map(function(r){return r.unregister()})) }).then(function(){ return window.caches?caches.keys():[] }).then(function(ks){ return Promise.all(ks.map(function(k){return caches.delete(k)})) }).then(function(){ location.reload() }, function(){ location.reload() }) };
+          d.appendChild(b); d.appendChild(c); document.body.appendChild(d);
+        }
+        window.addEventListener('error', function(e){
+          var t=e.target;
+          if(t&&t!==window&&(t.tagName==='SCRIPT'||t.tagName==='LINK')) fail('ملف من التطبيق ما نزلش. اضغط تحديث وهيرجع يشتغل.');
+          else if(t===window&&e.message&&/import|module|chunk/i.test(e.message)) fail('ملف من التطبيق ما نزلش. اضغط تحديث وهيرجع يشتغل.');
+        }, true);
+        window.addEventListener('unhandledrejection', function(e){
+          var m=String((e.reason&&(e.reason.message||e.reason))||'');
+          if(/dynamically imported module|module script failed|ChunkLoadError|Loading chunk|Importing a module/i.test(m)) fail('ملف من التطبيق ما نزلش. اضغط تحديث وهيرجع يشتغل.');
+        });
+        setTimeout(function(){
+          var sp=document.getElementById('splash');
+          if(sp&&sp.offsetParent!==null) fail('التطبيق واخد وقت أطول من المعتاد. اضغط تحديث.');
+        }, 12000);
+      })();
+    </script>
     <script type="module" crossorigin src="./assets/index-Cq4Tz9.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BLXQ4ufn.js">
     <link rel="modulepreload" crossorigin href="./assets/vendor-react-D0RUMPTR.js">
@@ -23,5 +55,5 @@
     <link rel="stylesheet" crossorigin href="./assets/index-C42rmgmg.css">
   </head>
   
-  <body><div id="root"><div id="splash"><img src="icon-192.png" alt="" width="84" height="84"><b>بدران</b><i></i></div></div></body>
+  <body><div id="root"><div id="splash"><img src="icon-192.png" alt="" width="84" height="84"><b>أكاديمية بدران</b><i></i></div></div></body>
 </html>
