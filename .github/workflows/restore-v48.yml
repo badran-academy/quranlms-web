@@ -27,8 +27,9 @@ jobs:
           mv assets/index-Cq4Tz9.js assets/index-85a060be.js
           sed -i 's/index-Cq4Tz9\.js/index-85a060be.js/g' index.html assets-list.json assets/*.js
           echo "index refs: $(grep -c 'index-85a060be.js' index.html)"
-          echo "leftover: $(grep -rl 'index-Cq4Tz9' --exclude-dir=.git . | wc -l)"
-          test "$(grep -rl 'index-Cq4Tz9' --exclude-dir=.git . | wc -l)" = "0"
+          n=$(grep -rl 'index-Cq4Tz9' index.html assets-list.json assets sw.js 2>/dev/null | wc -l | tr -d " ")
+          echo "leftover refs: $n"
+          test "$n" = "0"
       - name: guard ignores decorative asset failures
         run: |
           set -euo pipefail
