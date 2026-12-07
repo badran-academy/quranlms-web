@@ -90,9 +90,10 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
     if(cache[u])return cb(cache[u]);
     if(!img.complete||!img.naturalWidth)return cb(null);
     try{
-      var w=img.naturalWidth,h=img.naturalHeight;
+      var sw=img.naturalWidth,sh=img.naturalHeight;
+      var k=Math.min(1,320/sw), w=Math.max(80,Math.round(sw*k)), h=Math.max(80,Math.round(sh*k));
       var c=document.createElement('canvas');c.width=w;c.height=h;
-      var ctx=c.getContext('2d');ctx.drawImage(img,0,0);
+      var ctx=c.getContext('2d');ctx.drawImage(img,0,0,w,h);
       var d=ctx.getImageData(0,0,w,h).data;
       function white(x,y){var i=(y*w+x)*4;return d[i]>238&&d[i+1]>238&&d[i+2]>238}
       function colWhite(x){for(var y=0;y<h;y+=4){if(!white(x,y))return false}return true}
