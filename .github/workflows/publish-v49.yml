@@ -1,0 +1,32 @@
+name: publish v49
+on:
+  push:
+    paths:
+      - '*mushaf*.js'
+permissions:
+  contents: write
+concurrency:
+  group: unpack
+  cancel-in-progress: false
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: place the chunk
+        run: |
+          set -euo pipefail
+          f=$(ls -1 *mushaf*.js | head -1)
+          echo "chunk: $f $(wc -c < "$f") bytes"
+          mv "$f" assets/mushaf-efb024ce.js
+          sed -i 's/mushaf-Kd8Wq3\.js/mushaf-efb024ce.js/g' index.html assets-list.json assets/*.js
+          sed -i 's/qlms-shell-v48/qlms-shell-v49/; s/qlms-assets-v48/qlms-assets-v49/' sw.js
+          grep -n "const SHELL\|const ASSETS" sw.js
+          echo "refs: $(grep -rl 'mushaf-efb024ce.js' . | wc -l)"
+      - name: commit
+        run: |
+          set -euo pipefail
+          git config user.name "bot"; git config user.email "bot@users.noreply.github.com"
+          git add -A
+          git commit -m "v49 saved-page button and list, new mushaf chunk, sw v49"
+          git push
