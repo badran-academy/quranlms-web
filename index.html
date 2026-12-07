@@ -23,22 +23,33 @@
           var b=document.createElement('button');
           b.textContent='تحديث'; b.setAttribute('style','font:inherit;font-size:17px;padding:12px 34px;border:0;border-radius:12px;background:#15803d;color:#fff;cursor:pointer');
           b.onclick=function(){ location.reload() };
-          var c=document.createElement('button');
-          c.textContent='مسح الملفات القديمة وإعادة التحميل'; c.setAttribute('style','font:inherit;font-size:13px;padding:8px 14px;border:1px solid #15803d;border-radius:10px;background:transparent;color:#15803d;cursor:pointer');
-          c.onclick=function(){ c.disabled=true; c.textContent='لحظة…'; var dir=new URL('.',location.href).href; var only=/^qlms-(shell|assets)-/; Promise.resolve().then(function(){ return navigator.serviceWorker&&navigator.serviceWorker.getRegistrations?navigator.serviceWorker.getRegistrations():[] }).then(function(rs){ return Promise.all(rs.filter(function(r){ return r.scope===dir||r.scope.indexOf(dir)===0 }).map(function(r){ return r.unregister() })) }).then(function(){ return window.caches?caches.keys():[] }).then(function(ks){ return Promise.all(ks.filter(function(k){ return only.test(k) }).map(function(k){ return caches.delete(k) })) }).then(function(){ location.reload() }, function(){ location.reload() }) };
-          d.appendChild(b); d.appendChild(c); document.body.appendChild(d);
+          d.appendChild(b); document.body.appendChild(d);
         }
         window.addEventListener('error', function(e){
           var t=e.target;
           if(t&&t!==window&&(t.tagName==='SCRIPT'||t.tagName==='LINK')) fail('ملف من التطبيق ما نزلش. اضغط تحديث وهيرجع يشتغل.');
           else if(t===window&&e.message&&/import|module|chunk/i.test(e.message)) fail('ملف من التطبيق ما نزلش. اضغط تحديث وهيرجع يشتغل.');
         }, true);
+        function fmt(e){
+          var err=(e&&e.error)||(e&&e.reason)||null;
+          var m=(e&&e.message)||(err&&err.message)||'';
+          var out=[];
+          if(err&&err.name) out.push(err.name);
+          if(m) out.push(m);
+          var f=(e&&e.filename)||'';
+          if(f) out.push(String(f).split('/').pop()+':'+((e&&e.lineno)||0));
+          var st=(err&&err.stack)?String(err.stack).split('\n'):[];
+          if(st.length>1&&st[1]) out.push(st[1].trim().slice(0,90));
+          return out.join(' · ')||'unknown';
+        }
         function crashLine(msg){
           var d=document.getElementById('qf-boot-fail');
           if(!d) return;
           var t=d.querySelector('[data-tech]');
           if(!t){ t=document.createElement('div'); t.setAttribute('data-tech','1'); t.setAttribute('style','font-size:11px;color:#7a7a7a;max-width:320px;word-break:break-word;margin-top:6px'); d.appendChild(t) }
-          t.textContent=String(msg||'').slice(0,160);
+          var txt=String(msg||'');
+          if(txt==='Script error.') txt='Script error (cross-origin, no details)';
+          t.textContent=txt.slice(0,240);
         }
         window.addEventListener('error', function(e){
           if(e&&e.target&&e.target!==window) return;
@@ -47,7 +58,7 @@
           setTimeout(function(){
             var r=document.getElementById('root');
             var empty=!r||r.children.length===0||r.offsetHeight===0;
-            if(empty||document.getElementById('qf-boot-fail')){ fail('اضغط تحديث. ولو رجع تاني ابعت صورة الشاشة دي.','حصل خطأ في التطبيق'); crashLine(m) }
+            if(empty||document.getElementById('qf-boot-fail')){ fail('اضغط تحديث. ولو رجع تاني ابعت صورة الشاشة دي.','حصل خطأ في التطبيق'); crashLine(fmt(e)) }
           },800);
         }, true);
         window.addEventListener('unhandledrejection', function(e){
@@ -57,7 +68,7 @@
           setTimeout(function(){
             var r=document.getElementById('root');
             var empty=!r||r.children.length===0||r.offsetHeight===0;
-            if(empty||document.getElementById('qf-boot-fail')){ fail('اضغط تحديث. ولو رجع تاني ابعت صورة الشاشة دي.','حصل خطأ في التطبيق'); crashLine(m) }
+            if(empty||document.getElementById('qf-boot-fail')){ fail('اضغط تحديث. ولو رجع تاني ابعت صورة الشاشة دي.','حصل خطأ في التطبيق'); crashLine(fmt(e)) }
           },800);
         });
         window.addEventListener('unhandledrejection', function(e){
