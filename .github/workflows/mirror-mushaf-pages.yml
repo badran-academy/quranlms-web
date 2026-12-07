@@ -30,6 +30,14 @@ jobs:
           if python3 -m pip install --quiet --break-system-packages pillow; then echo "pillow via break-system-packages"; exit 0; fi
           if python3 -m pip install --quiet --user pillow; then echo "pillow via --user"; exit 0; fi
           echo "::error::pillow unavailable"; exit 1
+      - name: ghostscript
+        run: |
+          set -euo pipefail
+          if ! command -v gs >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ghostscript
+          fi
+          gs --version
       - name: render 604 pages
         run: |
           set -uo pipefail
