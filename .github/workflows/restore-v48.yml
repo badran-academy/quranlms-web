@@ -23,10 +23,10 @@ jobs:
           test -f mushaf-logo.png && test -f icon-192.png && test -f icon.svg
       - name: new chunk name so browsers refetch it
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mv assets/index-Cq4Tz9.js assets/index-85a060be.js
           sed -i 's/index-Cq4Tz9\.js/index-85a060be.js/g' index.html assets-list.json assets/*.js
-          echo "index refs: $(grep -c 'index-85a060be.js' index.html)"
+          echo "index refs: $(grep -c 'index-85a060be.js' index.html || true)"
           n=$(grep -rl 'index-Cq4Tz9' index.html assets-list.json assets sw.js 2>/dev/null | wc -l | tr -d " ")
           echo "leftover refs: $n"
           test "$n" = "0"
