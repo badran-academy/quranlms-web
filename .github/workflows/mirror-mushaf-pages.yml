@@ -1,0 +1,60 @@
+name: mirror mushaf pages
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  m:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: download the complex digital copy
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-delay 5 -o /tmp/kfc.zip "https://qurancomplex.gov.sa/files/downloads/1441-mushaf-hafs-ai.zip"
+          echo "$(sha256sum /tmp/kfc.zip | cut -d' ' -f1)  /tmp/kfc.zip" > /tmp/sha.txt
+          cat /tmp/sha.txt
+          grep -qi c2fa8d93a7c4f689b58eb32756e1ae56cd1b7ce4826f63e09723be8b092224fb /tmp/sha.txt
+          mkdir -p /tmp/src && unzip -q -o /tmp/kfc.zip -d /tmp/src
+          ls /tmp/src/*/ | wc -l
+      - name: render every page
+        run: |
+          set -euo pipefail
+          pip install --quiet pillow
+          mkdir -p out
+          python3 - <<'PY'
+          import glob, os, subprocess, io
+          from PIL import Image, ImageChops
+          src = sorted(glob.glob('/tmp/src/*/*.ai'))
+          assert len(src) == 604, len(src)
+          total = 0
+          for i, f in enumerate(src, 1):
+              png = '/tmp/p.png'
+              subprocess.run(['gs','-q','-dNOPAUSE','-dBATCH','-sDEVICE=png16m','-r600','-o',png,f], check=True)
+              im = Image.open(png).convert('RGB')
+              bg = Image.new('RGB', im.size, (255,255,255))
+              bb = ImageChops.difference(im, bg).getbbox()
+              if bb: im = im.crop(bb)
+              w, h = im.size
+              im = im.resize((1000, int(h * 1000 / w)), Image.LANCZOS)
+              o = 'out/p%03d.webp' % i
+              im.save(o, 'WEBP', quality=82, method=6)
+              total += os.path.getsize(o)
+              if i % 50 == 0: print(i, 'pages', total, 'bytes', flush=True)
+          print('DONE', len(src), 'pages', total, 'bytes')
+          PY
+          du -sb out
+      - name: publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          (cd out && sha256sum *.webp > manifest.sha256 && ls -l | tail -1)
+          (cd out && zip -q -9 ../mushaf-pages-1441.zip *.webp manifest.sha256)
+          ls -l mushaf-pages-1441.zip
+          gh release view mushaf-pages-1441 >/dev/null 2>&1 || \
+            gh release create mushaf-pages-1441 --title "صفحات مصحف المدينة ١٤٤١ (صور)" \
+              --notes "صور صفحات مصحف المدينة النبوية ١٤٤١هـ من النسخة الرقمية المجانية لمجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa). الترخيص يسمح بالاستخدام الرقمي المجاني في البرامج والمواقع التعليمية. عرض 1000px، WebP، 604 صفحة."
+          gh release upload mushaf-pages-1441 mushaf-pages-1441.zip --clobber
+          gh release view mushaf-pages-1441 --json assets --jq '.assets[] | [.name, .size] | @tsv'
