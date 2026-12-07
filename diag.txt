@@ -1,0 +1,6 @@
+date: Mon Dec  7 15:50:53 UTC 2026
+http: 200
+bytes: 443825492
+sha: c2fa8d93a7c4f689b58eb32756e1ae56cd1b7ce4826f63e09723be8b092224fb
+type: Zip archive data, at least v2.0 to extract, compression method=store
+head: PKˆxæP1441-mushaf-hafs-ai/PK&:ÝP’k»Y‹(î'1441-mushaf-hafs-ai/001___Hafs39__DM.aiä
