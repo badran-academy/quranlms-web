@@ -6,58 +6,67 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: mirror-pages
+  cancel-in-progress: false
 jobs:
   m:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - name: download the complex digital copy
+      - name: download and verify the complex digital copy
         run: |
           set -euo pipefail
           curl -fL --retry 5 --retry-delay 5 -o /tmp/kfc.zip "https://qurancomplex.gov.sa/files/downloads/1441-mushaf-hafs-ai.zip"
-          echo "$(sha256sum /tmp/kfc.zip | cut -d' ' -f1)  /tmp/kfc.zip" > /tmp/sha.txt
-          cat /tmp/sha.txt
+          sha256sum /tmp/kfc.zip | tee /tmp/sha.txt
           grep -qi c2fa8d93a7c4f689b58eb32756e1ae56cd1b7ce4826f63e09723be8b092224fb /tmp/sha.txt
-          mkdir -p /tmp/src && unzip -q -o /tmp/kfc.zip -d /tmp/src
-          ls /tmp/src/*/ | wc -l
-      - name: render every page
+          rm -rf /tmp/src && mkdir -p /tmp/src && unzip -q -o /tmp/kfc.zip -d /tmp/src
+          echo "extracted $(ls /tmp/src/*/*.ai | wc -l) pages"
+      - name: pillow
         run: |
-          set -euo pipefail
-          pip install --quiet pillow
-          mkdir -p out
-          python3 - <<'PY'
-          import glob, os, subprocess, io
-          from PIL import Image, ImageChops
+          set -uo pipefail
+          if python3 -c 'import PIL' 2>/dev/null; then echo "pillow present"; exit 0; fi
+          if python3 -m pip install --quiet --break-system-packages pillow; then echo "pillow via break-system-packages"; exit 0; fi
+          if python3 -m pip install --quiet --user pillow; then echo "pillow via --user"; exit 0; fi
+          echo "::error::pillow unavailable"; exit 1
+      - name: render 604 pages
+        run: |
+          set -uo pipefail
+          mkdir -p pages/madinah-1441
+          python3 - <<'PY' 2>&1 | tee /tmp/render.log
+          import glob, os, subprocess
+          from PIL import Image
           src = sorted(glob.glob('/tmp/src/*/*.ai'))
           assert len(src) == 604, len(src)
+          F = 1594 / 382.56
+          box = (round(14*F), round(26*F), round(368*F), round(526*F))
           total = 0
           for i, f in enumerate(src, 1):
-              png = '/tmp/p.png'
-              subprocess.run(['gs','-q','-dNOPAUSE','-dBATCH','-sDEVICE=png16m','-r600','-o',png,f], check=True)
-              im = Image.open(png).convert('RGB')
-              bg = Image.new('RGB', im.size, (255,255,255))
-              bb = ImageChops.difference(im, bg).getbbox()
-              if bb: im = im.crop(bb)
+              subprocess.run(['gs','-q','-dNOPAUSE','-dBATCH','-sDEVICE=png16m','-r300','-o','/tmp/p.png',f], check=True)
+              im = Image.open('/tmp/p.png').convert('RGB').crop(box)
               w, h = im.size
-              im = im.resize((1000, int(h * 1000 / w)), Image.LANCZOS)
-              o = 'out/p%03d.webp' % i
+              im = im.resize((1000, round(h*1000/w)), Image.LANCZOS)
+              o = 'pages/madinah-1441/p%03d.webp' % i
               im.save(o, 'WEBP', quality=82, method=6)
               total += os.path.getsize(o)
-              if i % 50 == 0: print(i, 'pages', total, 'bytes', flush=True)
+              if i % 50 == 0: print(i, total, flush=True)
           print('DONE', len(src), 'pages', total, 'bytes')
           PY
-          du -sb out
-      - name: publish
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          rc=${PIPESTATUS[0]}
+          echo "render exit $rc"
+          exit $rc
+      - name: commit the pages
         run: |
           set -euo pipefail
-          (cd out && sha256sum *.webp > manifest.sha256 && ls -l | tail -1)
-          (cd out && zip -q -9 ../mushaf-pages-1441.zip *.webp manifest.sha256)
-          ls -l mushaf-pages-1441.zip
-          gh release view mushaf-pages-1441 >/dev/null 2>&1 || \
-            gh release create mushaf-pages-1441 --title "صفحات مصحف المدينة ١٤٤١ (صور)" \
-              --notes "صور صفحات مصحف المدينة النبوية ١٤٤١هـ من النسخة الرقمية المجانية لمجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa). الترخيص يسمح بالاستخدام الرقمي المجاني في البرامج والمواقع التعليمية. عرض 1000px، WebP، 604 صفحة."
-          gh release upload mushaf-pages-1441 mushaf-pages-1441.zip --clobber
-          gh release view mushaf-pages-1441 --json assets --jq '.assets[] | [.name, .size] | @tsv'
+          git config user.name "bot"; git config user.email "bot@users.noreply.github.com"
+          git add pages
+          git commit -m "pages: printed edition 1441 images" || true
+          git push || (git pull --rebase --autostash && git push)
+      - name: keep the log if it failed
+        if: failure()
+        run: |
+          set -uo pipefail
+          { echo "== tail of render log"; tail -c 6000 /tmp/render.log 2>/dev/null; } > ci-log.txt
+          git config user.name "bot"; git config user.email "bot@users.noreply.github.com"
+          git add ci-log.txt; git commit -m "ci: failure log" || true; git push || true
