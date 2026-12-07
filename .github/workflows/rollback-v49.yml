@@ -1,0 +1,23 @@
+name: rollback v49
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: restore the v49 shell, keeping downloaded edition pages
+        run: |
+          set -euo pipefail
+          git config user.name "bot"; git config user.email "bot@users.noreply.github.com"
+          git checkout 3fe865ba -- index.html assets-list.json sw.js
+          sed -i "s/k !== SHELL \&\& k !== ASSETS \&\& k !== 'quran-fonts-v1'/k !== SHELL \&\& k !== ASSETS \&\& k !== 'qb-paper-v1' \&\& k !== 'quran-fonts-v1'/" sw.js
+          grep -q "qb-paper-v1" sw.js
+          node --check sw.js
+          git add -A
+          git commit -m "rollback to v49 shell (downloaded edition pages are kept)"
+          git push origin HEAD:main
