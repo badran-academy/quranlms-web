@@ -1,5 +1,8 @@
 name: mirror mushaf pages
 on:
+  push:
+    paths:
+      - '.github/workflows/mirror-mushaf-pages.yml'
   workflow_dispatch:
 permissions:
   contents: write
