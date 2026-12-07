@@ -1,0 +1,29 @@
+name: diag download
+on:
+  push:
+    paths:
+      - '.github/workflows/diag-download.yml'
+permissions:
+  contents: write
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: probe the source
+        run: |
+          set -uo pipefail
+          {
+            echo "date: $(date -u)"
+            code=$(curl -sSL -o /tmp/k.zip -w '%{http_code}' --max-time 600 --retry 2 "https://qurancomplex.gov.sa/files/downloads/1441-mushaf-hafs-ai.zip")
+            echo "http: $code"
+            echo "bytes: $(stat -c%s /tmp/k.zip 2>/dev/null || echo 0)"
+            echo "sha: $(sha256sum /tmp/k.zip 2>/dev/null | cut -d' ' -f1)"
+            echo "type: $(file -b /tmp/k.zip 2>/dev/null)"
+            echo "head: $(head -c 120 /tmp/k.zip | tr -d '\0' | head -2)"
+          } > diag.txt 2>&1
+          cat diag.txt
+          git config user.name "bot"; git config user.email "bot@users.noreply.github.com"
+          git add diag.txt
+          git commit -m "diag: source download probe"
+          git push
