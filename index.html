@@ -40,7 +40,7 @@
           if(f) out.push(String(f).split('/').pop()+':'+((e&&e.lineno)||0));
           var st=(err&&err.stack)?String(err.stack).split('\n'):[];
           if(st.length>1&&st[1]) out.push(st[1].trim().slice(0,90));
-          return out.join(' · ')||'unknown';
+          return out.join(' · ')||('unknown · '+location.pathname+location.search);
         }
         function crashLine(msg){
           var d=document.getElementById('qf-boot-fail');
@@ -57,7 +57,7 @@
           if(!m) return;
           setTimeout(function(){
             var r=document.getElementById('root');
-            var empty=!r||r.children.length===0||r.offsetHeight===0;
+            var empty=!r||r.children.length===0;
             if(empty||document.getElementById('qf-boot-fail')){ fail('اضغط تحديث. ولو رجع تاني ابعت صورة الشاشة دي.','حصل خطأ في التطبيق'); crashLine(fmt(e)) }
           },800);
         }, true);
@@ -67,7 +67,7 @@
           if(/dynamically imported module|module script failed|ChunkLoadError|Loading chunk|Importing a module/i.test(m)) return;
           setTimeout(function(){
             var r=document.getElementById('root');
-            var empty=!r||r.children.length===0||r.offsetHeight===0;
+            var empty=!r||r.children.length===0;
             if(empty||document.getElementById('qf-boot-fail')){ fail('اضغط تحديث. ولو رجع تاني ابعت صورة الشاشة دي.','حصل خطأ في التطبيق'); crashLine(fmt(e)) }
           },800);
         });
@@ -81,9 +81,9 @@
           var r=document.getElementById('root');
           if(r){
             if(!document.getElementById('splash')) mounted=true;
-            var empty=r.children.length===0||r.offsetHeight===0;
+            var empty=r.children.length===0;
             empties = (mounted && empty) ? empties+1 : 0;
-            if(empties>=2 && !document.getElementById('qf-boot-fail')){ fail('اضغط تحديث. ولو رجع تاني ابعت صورة الشاشة دي.','حصل خطأ في التطبيق'); clearInterval(watch) }
+            if(empties>=2 && !document.getElementById('qf-boot-fail')){ fail('اضغط تحديث. ولو رجع تاني ابعت صورة الشاشة دي.','حصل خطأ في التطبيق'); crashLine('no-error · '+location.pathname+location.search); clearInterval(watch) }
           }
           if(ticks>20) clearInterval(watch);
         },3000);
