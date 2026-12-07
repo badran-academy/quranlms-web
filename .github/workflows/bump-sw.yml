@@ -1,0 +1,27 @@
+name: bump sw
+on:
+  push:
+    paths:
+      - '.github/workflows/bump-sw.yml'
+permissions:
+  contents: write
+concurrency:
+  group: unpack
+  cancel-in-progress: false
+jobs:
+  b:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: bump cache names
+        run: |
+          set -euo pipefail
+          sed -i 's/qlms-shell-v47/qlms-shell-v48/; s/qlms-assets-v47/qlms-assets-v48/' sw.js
+          grep -n "const SHELL" sw.js
+          grep -n "const ASSETS" sw.js
+      - name: commit
+        run: |
+          set -euo pipefail
+          git config user.name "bot"; git config user.email "bot@users.noreply.github.com"
+          git commit -am "sw v48"
+          git push
