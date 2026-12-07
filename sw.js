@@ -1,8 +1,10 @@
 // Offline-friendly cache: hashed static files are cached forever (fast repeat loads on a weak connection).
 // The page shell is served from the saved copy and refreshed in the background. Database data is never cached.
 // Shell and hashed bundles are cached separately, so an app update only drops the tiny shell and keeps the big unchanged bundles (see main.jsx).
-const SHELL = 'qlms-shell-v49'
-const ASSETS = 'qlms-assets-v49'
+const SHELL = 'qlms-shell-v50'
+const ASSETS = 'qlms-assets-v50'
+// Printed edition page images: kept in their own cache so an app update never wipes a downloaded edition.
+const PAPER = 'qb-paper-v1'
 // Save the page shell at install, so a later open never has to wait for the network (slow LTE used to end on the "no connection" screen).
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then(async (c) => {
@@ -12,7 +14,7 @@ self.addEventListener('install', (e) => {
   self.skipWaiting()
 })
 self.addEventListener('activate', (e) => e.waitUntil(
-  caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== SHELL && k !== ASSETS && k !== 'quran-fonts-v1').map((k) => caches.delete(k)))).then(() => self.clients.claim())
+  caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== SHELL && k !== ASSETS && k !== PAPER && k !== 'quran-fonts-v1').map((k) => caches.delete(k)))).then(() => self.clients.claim())
 ))
 self.addEventListener('fetch', (e) => {
   const r = e.request, u = new URL(r.url)
@@ -26,6 +28,14 @@ self.addEventListener('fetch', (e) => {
     return
   }
   if (u.origin !== location.origin) return
+  // Printed edition (Madinah 1441) page images: cache first, so a page read once works offline for good.
+  if (u.pathname.includes('/pages/madinah-1441/')) {
+    e.respondWith(caches.open(PAPER).then(async (c) => {
+      const hit = await c.match(r); if (hit) return hit
+      try { const res = await fetch(r); if (res.ok) c.put(r, res.clone()); return res } catch { return Response.error() }
+    }))
+    return
+  }
   // Same-origin images (logos / icons): cache after the first load so the home screen and splash look right offline.
   if (/\.(png|svg|webp)$/.test(u.pathname)) {
     e.respondWith(caches.open(ASSETS).then(async (c) => {
