@@ -1,0 +1,36 @@
+name: unpack zip
+on:
+  push:
+    paths:
+      - '*.zip'
+permissions:
+  contents: write
+concurrency:
+  group: unpack
+  cancel-in-progress: false
+jobs:
+  z:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: verify the archive
+        run: |
+          set -euo pipefail
+          f=$(ls -1t *.zip | head -1)
+          echo "archive: $f"
+          unzip -tq "$f" > /dev/null
+          rm -rf /tmp/site && mkdir -p /tmp/site
+          unzip -q -o "$f" -d /tmp/site
+          test -f /tmp/site/index.html
+          echo "files: $(find /tmp/site -type f | wc -l)"
+      - name: swap in the verified site
+        run: |
+          set -euo pipefail
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github ! -name '*.b64' ! -name maun ! -name '*.zip' -exec rm -rf {} +
+          cp -a /tmp/site/. .
+          rm -f *.zip
+          if [ -s maun.b64 ]; then base64 -d maun.b64 > /tmp/m.zip && unzip -q -o /tmp/m.zip -d maun || true; fi
+          git config user.name "bot"; git config user.email "bot@users.noreply.github.com"
+          git add -A
+          git commit -m "publish zip build" || true
+          git push
