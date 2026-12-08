@@ -170,7 +170,7 @@
     '#qb-pgtop input{width:100%;min-width:0;height:38px;text-align:center;font-size:16px;font-weight:800;border:1px solid #c9c9c9;border-radius:8px;background:#fff;color:#1d1d1d;padding:0;box-sizing:border-box}',
     /* 2. the ••• button and its sheet */
     /* 2. the القائمة button (in the top bar) and the drawer */
-    '#qb-menubtn{flex:0 0 auto;height:36px;padding:0 10px;border-radius:9px;border:1px solid rgba(107,78,18,.3);background:#8fc9a4;color:#fff;font-weight:800;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:5px}',
+    '#qb-menubtn{flex:0 0 auto;height:36px;padding:0 10px;border-radius:9px;border:1px solid rgba(107,78,18,.3);background:#15803d;color:#fff;font-weight:800;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:5px}',
     '#qb-scrim{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.4);display:none}',
     '#qb-sheet{position:fixed;top:0;bottom:0;right:0;z-index:71;width:min(310px,86vw);padding:0;',
     'background:#fdf9ec;border-left:1px solid #c9b98a;box-shadow:-6px 0 18px rgba(0,0,0,.25);',
