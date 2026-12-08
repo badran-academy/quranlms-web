@@ -2635,6 +2635,7 @@
  * both a teacher and a time, writes the matching trial_sessions row: one row per request, found again by a marker
  * line in its notes, so a second save changes that row (teacher, time, name) and never adds another. A row the
  * teacher has already marked done or cancelled is left alone. Clearing a field deletes nothing.
+ * It acts only on requests created after it went live (2026-12-08 21:00 Cairo); older requests are never given a row.
  * It only watches; every request goes through exactly as before, and if anything here fails the app is unchanged. */
 (function () {
   try {
@@ -2642,6 +2643,7 @@
     window.__qbTrialSync = 1;
     var orig = window.fetch;
     var chain = {};
+    var CUTOFF = Date.parse('2026-12-08T19:00:00Z');
     function hdr(init, req, name) {
       try {
         var h = init && init.headers;
@@ -2659,9 +2661,11 @@
       return orig.call(window, base + path, o).then(function (r) { return r.ok ? r.json().catch(function () { return []; }) : null; });
     }
     function sync(base, id, hs) {
-      return call(base, 'GET', '/rest/v1/registration_requests?id=eq.' + encodeURIComponent(id) + '&select=id,academy_id,full_name,trial_teacher_id,trial_at', hs).then(function (rows) {
+      return call(base, 'GET', '/rest/v1/registration_requests?id=eq.' + encodeURIComponent(id) + '&select=id,academy_id,full_name,trial_teacher_id,trial_at,created_at', hs).then(function (rows) {
         var r = rows && rows[0];
         if (!r || !r.trial_teacher_id || !r.trial_at) return;
+        // only requests made after this went live: a request that already existed is never given a trial row by this block
+        if (!r.created_at || new Date(r.created_at).getTime() < CUTOFF) return;
         var m = mark(r.id);
         var find = '/rest/v1/trial_sessions?academy_id=eq.' + encodeURIComponent(r.academy_id) + '&notes=eq.' + encodeURIComponent(m) + '&select=id,status,teacher_id,scheduled_at,student_name';
         return call(base, 'GET', find, hs).then(function (ex) {
