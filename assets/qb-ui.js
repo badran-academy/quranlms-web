@@ -224,7 +224,6 @@
      * same 44px white pills with a thin beige border, chevron outside the word */
     '#qb-pfoot{position:fixed;left:0;right:0;bottom:0;z-index:55;display:none;align-items:center;gap:6px;padding:8px 8px 10px;background:#fffdf5;border-top:1px solid #e2d6b0;direction:rtl;font-family:inherit}',
     '#qb-pfoot[data-on="1"]{display:flex}',
-    'html.qb-pf:not(.qb-tas) [data-frame="1"]{bottom:66px !important}',
     '#qb-pfoot button{flex:1 1 0;height:44px;min-height:44px;font-size:15px;border-radius:8px;background:#fff;border:1px solid #cbbf9f;color:#1f2937;font-family:inherit;font-weight:400;line-height:1.1}',
     '#qb-pfoot button:disabled{opacity:.4}',
     '#qb-pfoot .qb-pf-num{min-width:92px;text-align:center;font-size:14px;font-weight:700;color:#15803d}',
@@ -784,12 +783,20 @@
   function syncFoot() {
     var d = document.getElementById('qb-pfoot');
     if (!d) return;
-    var pg = paper();
-    var pageShown = !!(pg && pg.getBoundingClientRect().height > 100);
-    /* «خليهم ثابتين»: the footer stays put; the page box ends above it, so nothing is ever covered or clipped */
+    var z = zoom();
+    var pageShown = !!(z && z.getBoundingClientRect().height > 100);
+    /* «خليهم ثابتين»: the footer stays put, and the page box is lifted to end above it (63px of footer), so the
+     * footer never sits on a line of the page. The frame's own inline inset wins over a stylesheet rule, so this
+     * is set inline and re-applied on every tick in case the app re-renders the frame. */
     var on = pageShown && narrow() && !footBack();
     d.setAttribute('data-on', on ? '1' : '0');
-    try { document.documentElement.classList.toggle('qb-pf', on); } catch (e6) {}
+    try {
+      var fr = document.querySelector('[data-frame="1"]');
+      if (fr) {
+        if (on) fr.style.setProperty('bottom', '66px', 'important');
+        else fr.style.removeProperty('bottom');
+      }
+    } catch (e6) {}
     var p = curPage();
     var num = d.querySelector('#qb-pf-num');
     if (num) num.textContent = 'صفحة ' + (isNaN(p) ? '' : p.toLocaleString('ar-EG'));
@@ -871,7 +878,7 @@
       clearDrag();
       var pf0 = document.getElementById('qb-pfoot');
       if (pf0) pf0.setAttribute('data-on', '0');
-      try { document.documentElement.classList.remove('qb-pf'); } catch (e7) {}
+      try { var fr0 = document.querySelector('[data-frame="1"]'); if (fr0) fr0.style.removeProperty('bottom'); } catch (e7) {}
       return;
     }
     buildSheet();
