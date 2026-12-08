@@ -80,7 +80,7 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
   setInterval(sync,600);
   window.addEventListener('resize',sync);
 })();
-;(function(){
+; (function(){
   var TAG='[qb-fit]';
   function narrow(){return window.innerWidth<=560}
   var cache={};
@@ -105,30 +105,60 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
       var mx=Math.round(w*0.22),my=Math.round(h*0.06);
       l=Math.min(l,mx);r=Math.max(r,w-1-mx);t=Math.min(t,my);b=Math.max(b,h-1-my);
       var m={w:w,h:h,l:l,t:t,r:w-1-r,b:h-1-b};
-      if((r-l)<w*0.6||(b-t)<h*0.6){m={w:w,h:h,l:0,t:0,r:0,b:0}}
+      if((r-l)<w*0.75||(b-t)<h*0.75){m={w:w,h:h,l:0,t:0,r:0,b:0}}
       cache[u]=m;cb(m);
     }catch(e){console.error(TAG,'measure failed:',e);cb(null)}
   }
+  // Fit the CROPPED content box inside the host, centred, without touching the host's layout.
+  // The old version changed the host height and aspect ratio, which fought the fixed-height page
+  // frame: the page grew taller than the frame, got clipped at the bottom, and the visible crop
+  // drifted off centre on decorative pages like page 1.
   function apply(host,img,m){
-    var vw=m.w-m.l-m.r,vh=m.h-m.t-m.b;
-    if(vw<=0||vh<=0)return;
+    var vw=m.w-m.l-m.r, vh=m.h-m.t-m.b;
+    if(vw<=0||vh<=0)return false;
+    var hw=host.clientWidth, hh=host.clientHeight;
+    if(!hw||!hh)return false;
+    var s=Math.min(hw/vw, hh/vh);
+    if(!(s>0)||!isFinite(s))return false;
     host.style.overflow='hidden';
-    host.style.width='100%';
-    host.style.height='auto';
-    host.style.aspectRatio=(vw/vh);
+    img.style.position='absolute';
     img.style.objectFit='fill';
     img.style.maxWidth='none';
     img.style.maxHeight='none';
-    img.style.width=((m.w/vw)*100)+'%';
-    img.style.height=((m.h/vh)*100)+'%';
-    img.style.left=(-(m.l/vw)*100)+'%';
-    img.style.top=(-(m.t/vh)*100)+'%';
-    img.setAttribute('data-qbfit','1');
+    img.style.width=(m.w*s)+'px';
+    img.style.height=(m.h*s)+'px';
+    // The base style sets inset:0. In an RTL document an over-constrained absolutely positioned box
+    // keeps `right` and drops `left`, which pinned the crop to the right edge and pushed the page off
+    // centre on every page. Clear the opposing edges so left/top are what position the image.
+    img.style.right='auto';
+    img.style.bottom='auto';
+    img.style.left=((hw-vw*s)/2-m.l*s)+'px';
+    img.style.top=((hh-vh*s)/2-m.t*s)+'px';
+    // The fitted image no longer covers the whole host, so the glyph layer underneath would show
+    // through in the margins. Hide every other child while the crop is active; reset() restores them.
+    host.style.background='#fff';
+    for(var ci=0;ci<host.children.length;ci++){
+      var ch=host.children[ci];
+      if(ch===img)continue;
+      if(ch.getAttribute&&ch.getAttribute('data-qbfit-hid')!=='1'){
+        ch.setAttribute('data-qbfit-hid','1');
+        ch.style.setProperty('visibility','hidden','important');
+      }
+    }
+    img.setAttribute('data-qbfit',(img.getAttribute('src')||'')+'@'+hw+'x'+hh);
+    return true;
   }
   function reset(host,img){
-    host.style.overflow='';host.style.aspectRatio='';host.style.width='';host.style.height='';
+    host.style.overflow='';host.style.background='';
+    for(var ci=0;ci<host.children.length;ci++){
+      var ch=host.children[ci];
+      if(ch!==img&&ch.getAttribute&&ch.getAttribute('data-qbfit-hid')==='1'){
+        ch.style.removeProperty('visibility');ch.removeAttribute('data-qbfit-hid');
+      }
+    }
     img.style.objectFit='contain';img.style.maxWidth='';img.style.maxHeight='';
     img.style.width='100%';img.style.height='100%';img.style.left='0';img.style.top='0';
+    img.style.right='0';img.style.bottom='0';
     img.removeAttribute('data-qbfit');
   }
   function run(){
@@ -137,12 +167,12 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
       var host=els[i],img=host.querySelector('[data-paper]');
       if(!img)continue;
       if(!narrow()){ if(img.hasAttribute('data-qbfit'))reset(host,img); continue; }
-      if(img.getAttribute('data-qbfit')===img.getAttribute('src'))continue;
+      var tag=(img.getAttribute('src')||'')+'@'+host.clientWidth+'x'+host.clientHeight;
+      if(img.getAttribute('data-qbfit')===tag)continue;
       (function(host,img){
         measure(img,function(m){
           if(!m){return}
           apply(host,img,m);
-          img.setAttribute('data-qbfit',img.getAttribute('src'));
         });
       })(host,img);
     }
