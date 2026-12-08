@@ -2361,9 +2361,9 @@
  *     bottom of the screen turns ayah by ayah instead of turning pages; the number between its two buttons keeps
  *     showing the page the ayah sits on and follows the ayah as it moves. The row goes back to turning pages the
  *     moment the sheet closes, and a screen with no such row is left exactly as it is.
- *  3. The mushaf re-fits the page text after a page turn, which reads as the page shaking against the tafsir. The
- *     page's own lines are held hidden for a beat after the text changes and then shown at the size the app
- *     settled on: no size is pinned from outside, nothing is covered, the frame and the bar do not move.
+ *  3. The tafsir's own text is never blanked while a new explanation arrives: the previous one stays on screen,
+ *     dimmed, under a small loading line, and the fresh text takes over once it has settled. Nothing on the
+ *     mushaf page itself is held back, no size is pinned, the frame and the bar do not move.
  * Every other screen keeps its own buttons and its own text. If anything here fails, the app stays as it is. */
 (function () {
   try {
@@ -2371,8 +2371,9 @@
     var mem = {}, vmem = {};
     function num(s) { return +String(s).replace(/[\u0660-\u0669]/g, function (d) { return '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.indexOf(d); }); }
     function plain(b) { return String(b.textContent || '').replace(/\s+/g, ' ').trim(); }
-    function isPrev(b) { return /^[\u2039<]?\s*السابقة\s*[\u203a>]?$/.test(plain(b)); }
-    function isNext(b) { return /^[\u203a>]?\s*التالية\s*[\u2039<]?$/.test(plain(b)); }
+    // the row's labels carry guillemets on either side of the word, so match the word, not the whole line
+    function isPrev(b) { var t = plain(b); return t.length <= 12 && t.indexOf('السابقة') >= 0; }
+    function isNext(b) { var t = plain(b); return t.length <= 12 && t.indexOf('التالية') >= 0; }
     function findSheet() {
       var all = document.querySelectorAll('[data-sheet]'), i;
       for (i = 0; i < all.length; i++) {
@@ -2408,6 +2409,8 @@
       for (i = 0; i < kids.length; i++) {
         var el = kids[i];
         if (!el || el.getAttribute('data-sheet') || el.getAttribute('data-bar')) continue;
+        // the app's root wraps the sheets and so carries their buttons too; the row being looked for holds no sheet
+        if (el.id === 'root' || el.querySelector('[data-sheet]')) continue;
         var t = String(el.textContent || '').replace(/\s+/g, ' ');
         if (!/صفحة/.test(t) || !/السابقة/.test(t) || !/التالية/.test(t)) continue;
         var btns = el.querySelectorAll('button');
@@ -2515,57 +2518,89 @@
         watch();
         watchSheets();
         var sh = findSheet();
-        if (!sh) return;
+        if (!sh) { if (ghost) dropGhost(); return; }
+        if (ghost && ghostHead && sh.head !== ghostHead) dropGhost();
         putVerse(sh);
         nameRow(sh);
       } catch (e) {}
     }
-    // the page's own lines are held hidden for a beat after the text changes, then shown at the settled size
-    var st = document.createElement('style');
-    st.textContent = '[data-frame] [data-line]{transition:opacity .12s}[data-frame][data-qbsettle] [data-line]{opacity:0 !important}' +
-      '[data-sheet][data-qbsettle] > div[style*="overflow-y"]{opacity:0 !important}' +
-      '[data-sheet] > div[style*="overflow-y"]{transition:opacity .12s}';
-    (document.head || document.documentElement).appendChild(st);
-    var tmr = 0, frame = null, mo = null;
-    function settle() {
-      if (!frame) return;
-      frame.setAttribute('data-qbsettle', '1');
-      clearTimeout(tmr);
-      tmr = setTimeout(function () { if (frame) frame.removeAttribute('data-qbsettle'); }, 220);
+    // The tafsir's own text is never blanked. While a new explanation is still arriving the previous one stays on
+    // screen, dimmed, under a small "loading the tafsir" line; the fresh text takes its place once it settles.
+    // Nothing on the mushaf page itself is held back, no size is pinned, and no element is covered except the
+    // tafsir panel's own area, which is what the reader is looking at anyway.
+    var ghost = null, ghostHead = '', lastText = '', sheetWatched = null, sheetMo = null, sheetTmr = 0, sheetBox = null;
+    function bgOf(el) {
+      var e = el;
+      while (e && e.nodeType === 1) {
+        var c = '';
+        try { c = window.getComputedStyle(e).backgroundColor; } catch (x) {}
+        if (c && c !== 'transparent' && c !== 'rgba(0, 0, 0, 0)') return c;
+        e = e.parentElement;
+      }
+      return '#fff';
     }
-    var sheetWatched = null, sheetMo = null, sheetTmr = 0;
-    function sheetSettle(root) {
-      root.setAttribute('data-qbsettle', '1');
+    function dropGhost() {
+      if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+      ghost = null; ghostHead = '';
+    }
+    function showGhost() {
+      if (ghost || !sheetWatched || !sheetBox) return;
+      var sh = findSheet();
+      if (!sh) return;
+      var br = sheetBox.getBoundingClientRect();
+      if (!br.width || !br.height) return;
+      var cs = window.getComputedStyle(sheetBox);
+      var g = document.createElement('div');
+      g.setAttribute('data-qbg', '1');
+      g.style.cssText = 'position:fixed;z-index:2147483000;overflow:hidden;pointer-events:none;' +
+        'left:' + br.left + 'px;top:' + br.top + 'px;width:' + br.width + 'px;height:' + br.height + 'px;' +
+        'padding:' + cs.paddingTop + ' ' + cs.paddingRight + ' ' + cs.paddingBottom + ' ' + cs.paddingLeft + ';' +
+        'box-sizing:border-box;text-align:right;direction:rtl;background:' + bgOf(sheetBox) + ';' +
+        'font-family:' + cs.fontFamily + ';font-size:' + cs.fontSize + ';line-height:' + cs.lineHeight + ';color:' + cs.color + ';';
+      var ind = document.createElement('div');
+      ind.textContent = '\u23f3 \u062c\u0627\u0631\u064a \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u062a\u0641\u0633\u064a\u0631\u2026';
+      ind.style.cssText = 'font-size:.82em;opacity:.75;margin-bottom:6px;';
+      g.appendChild(ind);
+      if (lastText) {
+        var t = document.createElement('div');
+        t.textContent = lastText;
+        t.style.cssText = 'opacity:.4;white-space:pre-wrap;';
+        g.appendChild(t);
+      }
+      document.body.appendChild(g);
+      ghost = g; ghostHead = sh.head;
+    }
+    function sheetSettle() {
+      showGhost();
       clearTimeout(sheetTmr);
-      sheetTmr = setTimeout(function () { try { root.removeAttribute('data-qbsettle'); } catch (e) {} }, 420);
+      sheetTmr = setTimeout(function () {
+        try {
+          if (sheetBox) lastText = String(sheetBox.innerText || '').replace(/\n{3,}/g, '\n\n').trim();
+        } catch (e) {}
+        dropGhost();
+      }, 420);
     }
     function watchSheets() {
       var all = document.querySelectorAll('[data-sheet]'), i, pick = null;
       for (i = 0; i < all.length; i++) {
         var t = String(all[i].innerText || '').replace(/\s+/g, ' ');
-        if (t.indexOf('التفسير') >= 0 || /سورة .+ — آية /.test(t)) { pick = all[i]; break; }
+        if (t.indexOf('\u0627\u0644\u062a\u0641\u0633\u064a\u0631') >= 0 || /\u0633\u0648\u0631\u0629 .+ \u2014 \u0622\u064a\u0629 /.test(t)) { pick = all[i]; break; }
       }
       if (!pick || pick === sheetWatched) return;
       sheetWatched = pick;
+      dropGhost();
+      lastText = '';
       try {
         if (sheetMo) sheetMo.disconnect();
         var box = null, kids = pick.children, k;
         for (k = 0; k < kids.length; k++) if (String(kids[k].getAttribute('style') || '').indexOf('overflow-y') >= 0) box = kids[k];
+        sheetBox = box;
         if (!box) return;
-        sheetMo = new MutationObserver(function () { sheetSettle(pick); });
+        sheetMo = new MutationObserver(function () { sheetSettle(); });
         sheetMo.observe(box, { childList: true, subtree: true, characterData: true });
       } catch (e) {}
     }
-    function watch() {
-      var f = document.querySelector('[data-frame]');
-      if (!f || f === frame) return;
-      frame = f;
-      try {
-        if (mo) mo.disconnect();
-        mo = new MutationObserver(function () { settle(); });
-        mo.observe(frame, { childList: true, subtree: true, characterData: true });
-      } catch (e) {}
-    }
+    function watch() { /* the mushaf page's own lines are left exactly as the app draws them */ }
     watch();
     setInterval(tick, 700);
     setTimeout(tick, 600);
