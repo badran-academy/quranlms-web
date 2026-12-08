@@ -2490,12 +2490,25 @@
         })(pb[k]);
       }
     }
+    // The footer's number belongs to the app and the app rewrites it on its own, so while the tafsir is open the
+    // ayah's page is put back the instant the app overwrites it, before anything is painted.
+    var numWant = '', numGuard = false, numMo = null;
+    function applyNum() {
+      if (!numWant) return;
+      var s = document.getElementById('qb-pf-num');
+      if (!s) return;
+      if (plain(s) !== numWant) { numGuard = true; s.textContent = numWant; numGuard = false; }
+    }
     function setPage(row, n) {
       if (!n) return;
-      var span = row.querySelector('span');
-      if (!span) return;
-      var want = 'صفحة ' + n.toLocaleString('ar-EG');
-      if (plain(span) !== want) span.textContent = want;
+      numWant = '\u0635\u0641\u062d\u0629 ' + (+n).toLocaleString('ar-EG');
+      applyNum();
+      if (numMo) return;
+      try {
+        var host = document.getElementById('qb-pfoot') || row;
+        numMo = new MutationObserver(function () { if (!numGuard) applyNum(); });
+        numMo.observe(host, { childList: true, subtree: true, characterData: true });
+      } catch (e) {}
     }
     function nameRow(sh) {
       var rows = rowsIn(sh.root), ayahRow = rows.length ? rows[0] : null;
@@ -2523,7 +2536,7 @@
         watch();
         watchSheets();
         var sh = findSheet();
-        if (!sh) { if (ghost) dropGhost(); return; }
+        if (!sh) { if (ghost) dropGhost(); numWant = ''; return; }
         if (ghost && ghostHead && sh.head !== ghostHead) dropGhost();
         putVerse(sh);
         nameRow(sh);
