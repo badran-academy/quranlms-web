@@ -119,21 +119,6 @@
       try {
         var u = typeof input === 'string' ? input : (input && input.url) || '';
         var m = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
-        /* The reciter's per-ayah URLs come from our own function, and the app lets that call run for 25s and
-         * then tries again: on a bad signal a tap on play could sit with nothing happening for 40s or more and
-         * never say anything. Cap that one call at 15s, so a phone with a hanging connection gets the device copy
-         * if it has one, or «تعذر التشغيل» if it does not, instead of an endless spinner. Nothing else changes. */
-        if (m === 'POST' && u.indexOf('/functions/v1/qf') >= 0 && init && typeof init.body === 'string') {
-          var op = null;
-          try { var bd = JSON.parse(init.body); op = bd && bd.op; } catch (e) {}
-          if (op === 'audio' || op === 'vaudio') {
-            var ac = new AbortController(), done = false;
-            var tm = setTimeout(function () { done = true; try { ac.abort(); } catch (e) {} }, 15000);
-            var p2 = realFetch(input, Object.assign({}, init, { signal: ac.signal }));
-            var clr = function () { if (!done) { done = true; clearTimeout(tm); } };
-            return p2.then(function (r) { clr(); return r; }, function (e) { clr(); throw e; });
-          }
-        }
         if (m === 'POST' && u.indexOf('app_install_visits') >= 0 && init && typeof init.body === 'string') {
           if (AUTOMATED) return Promise.resolve(new Response(null, { status: 204 }));
           var nb = rewriteVisit(init.body, window);
