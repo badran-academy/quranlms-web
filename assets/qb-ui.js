@@ -310,33 +310,47 @@
   function onDown(e) {
     if (!DRAG_ON) return;
     if (!narrow()) return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.pointerType !== 'mouse') return;   // touch is handled from touch events, see bind()
+    if (e.button !== 0) return;
     var sheet = document.getElementById('qb-sheet');
     if (sheet && sheet.getAttribute('data-open') === '1') return;
     if (drag && drag.active) return;
     clearDrag();
     beginDrag(e);
   }
-  function onMove(e) {
-    if (!drag) return;
-    var dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+  function startWindow(dx) {
+    drag.active = true;
+    drag.dir = dx > 0 ? 1 : -1;
+    drag.stage = buildStage(drag.dir);
+    var p = paper();
+    if (drag.stage && p) { p.style.visibility = 'hidden'; placeNb(drag.stage.nb, drag.dir); }
+  }
+  function updateDrag(dx) {
+    // RTL: drag right -> next page from the left, drag left -> previous. Keep the direction sticky for the
+    // first few pixels so a wobbling finger cannot swap the neighbour back and forth under itself.
+    var d = dx > 0 ? 1 : -1;
+    if (drag.dir && d !== drag.dir && Math.abs(dx) < DRAG_START * 2) d = drag.dir;
+    drag.dir = d;
+    if (drag.stage && drag.stage.nb.getAttribute('src').indexOf(d > 0 ? drag.m.srcNext : drag.m.srcPrev) < 0) {
+      drag.stage.nb.src = d > 0 ? drag.m.srcNext : drag.m.srcPrev;
+      placeNb(drag.stage.nb, d);
+    }
+    slideTo(Math.round(dx));
+  }
+  function moveTo2(x, y) {
+    if (!drag) return false;
+    var dx = x - drag.x0, dy = y - drag.y0;
     if (!drag.active) {
-      if (Math.abs(dx) < DRAG_START && Math.abs(dy) < DRAG_START) return;
-      if (Math.abs(dx) <= Math.abs(dy) * 1.2) { clearDrag(); return; }  // vertical: leave it to the app
-      drag.active = true;
-      drag.dir = dx > 0 ? 1 : -1;
-      drag.stage = buildStage(drag.dir);
-      var p = paper();
-      if (drag.stage) { p.style.visibility = 'hidden'; placeNb(drag.stage.nb, drag.dir); }
-      try { zoom().setPointerCapture(e.pointerId); } catch (err) {}
+      if (Math.abs(dx) < DRAG_START && Math.abs(dy) < DRAG_START) return false;
+      if (Math.abs(dx) <= Math.abs(dy) * 1.2) { clearDrag(); return false; }  // vertical: leave it to the app
+      startWindow(dx);
     }
-    drag.dir = dx > 0 ? 1 : -1;  // drag right -> next page from the left (RTL), drag left -> previous
-    if (drag.stage && drag.stage.nb.getAttribute('src').indexOf(drag.dir > 0 ? drag.m.srcNext : drag.m.srcPrev) < 0) {
-      drag.stage.nb.src = drag.dir > 0 ? drag.m.srcNext : drag.m.srcPrev;
-      placeNb(drag.stage.nb, drag.dir);
-    }
-    slideTo(dx);
-    if (e.cancelable) e.preventDefault();
+    updateDrag(dx);
+    return true;
+  }
+  function onMove(e) {
+    if (!drag || e.pointerType !== 'mouse') return;
+    if (moveTo2(e.clientX, e.clientY) && e.cancelable) e.preventDefault();
   }
   function finish(complete) {
     if (!drag || !drag.stage) { clearDrag(); return; }
@@ -362,6 +376,45 @@
   }
   function onCancel() { if (drag && drag.active) finish(false); else clearDrag(); }
 
+  /* The reader already turns pages on its own touch swipe. Driving the drag from pointer events let both run:
+   * the app paged underneath while our window slid, which is the shake he sees. The gesture is now taken over
+   * in the capture phase and stopped there, so the app never sees a horizontal drag; a vertical one and any
+   * pinch are passed through untouched.
+   */
+  function touchXY(t) { return t ? { x: t.clientX, y: t.clientY } : null; }
+  function inHost(el) {
+    while (el) { if (el.getAttribute && el.getAttribute('data-zoom') === '1') return true; el = el.parentNode; }
+    return false;
+  }
+  function onTouchStart(e) {
+    if (!DRAG_ON || !narrow()) return;
+    if (e.touches.length !== 1 || !inHost(e.target)) { if (drag && !drag.active) clearDrag(); return; }
+    var sheet = document.getElementById('qb-sheet');
+    if (sheet && sheet.getAttribute('data-open') === '1') return;
+    if (drag && drag.active) return;
+    clearDrag();
+    var p = touchXY(e.touches[0]);
+    if (p) beginDrag({ clientX: p.x, clientY: p.y });
+  }
+  function onTouchMove(e) {
+    if (!drag) return;
+    if (e.touches.length !== 1) { if (drag.active) finish(false); else clearDrag(); return; }
+    var p = touchXY(e.touches[0]);
+    if (!p) return;
+    if (moveTo2(p.x, p.y)) {
+      if (e.cancelable) e.preventDefault();
+      e.stopImmediatePropagation();   // the app's own swipe must not page underneath the drag
+    }
+  }
+  function onTouchEnd(e) {
+    if (!drag) return;
+    if (!drag.active) { clearDrag(); return; }
+    var p = touchXY(e.changedTouches && e.changedTouches[0]);
+    var dx = p ? p.x - drag.x0 : 0;
+    if (e.cancelable) e.preventDefault();
+    e.stopImmediatePropagation();
+    finish(Math.abs(dx) >= drag.stage.rect.w * COMPLETE_AT);
+  }
   function bind() {
     var h = host();
     if (!h) return false;
@@ -371,6 +424,10 @@
     h.addEventListener('pointermove', onMove, { passive: false });
     h.addEventListener('pointerup', onUp, { passive: true });
     h.addEventListener('pointercancel', onCancel, { passive: true });
+    document.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
+    document.addEventListener('touchmove', onTouchMove, { capture: true, passive: false });
+    document.addEventListener('touchend', onTouchEnd, { capture: true, passive: false });
+    document.addEventListener('touchcancel', function (e) { if (drag && drag.active) { e.stopImmediatePropagation(); finish(false); } }, { capture: true, passive: true });
     return true;
   }
 
