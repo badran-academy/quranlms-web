@@ -679,15 +679,52 @@
     ensureTop();
     prefetch();
   }
+
+  /* ---------- the release label ----------
+   * The settings screen printed the file name of the index chunk (still «v54») and the academy card printed a
+   * fixed «v45». Both now show the release that is actually running: the ?v= of this very script, which index.html
+   * carries and which changes with every deploy (the service worker cache names use the same number). */
+  var REL = (function () {
+    try {
+      var sc = document.querySelectorAll('script[src*="qb-ui"]');
+      for (var i = 0; i < sc.length; i++) { var m = (sc[i].getAttribute('src') || '').match(/[?&]v=(\d+)/); if (m) return 'v' + m[1]; }
+    } catch (e) {}
+    return '';
+  })();
+  function patchVersion() {
+    if (!REL) return;
+    try {
+      var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+      var n, hits = [];
+      while ((n = w.nextNode())) {
+        var t = n.nodeValue;
+        if (t === 'نسخة البرنامج: ' || /^\s*(الإصدار|Version) v\d+\s*$/.test(t)) hits.push(n);
+      }
+      hits.forEach(function (n) {
+        var t = n.nodeValue;
+        if (t === 'نسخة البرنامج: ') {
+          var nx = n.nextSibling;
+          if (nx && nx.nodeType === 3 && nx.nodeValue !== REL) nx.nodeValue = REL;
+        } else {
+          var nv = t.replace(/v\d+/, REL);
+          if (nv !== t) n.nodeValue = nv;
+        }
+      });
+    } catch (e) {}
+  }
+
   function boot() {
     if (!document.head.contains(style)) document.head.appendChild(style);
     tick();
     setInterval(tick, 700);
+    patchVersion();
+    setInterval(patchVersion, 1000);
     window.addEventListener('resize', tick);
     window.addEventListener('orientationchange', tick);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
+  window.__qbRelease = REL;
   window.__qbDebug = { measureCrop: measureCrop, mcache: mcache, paper: paper, zoom: zoom };
   console.log(TAG, 'loaded');
 })();
