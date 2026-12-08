@@ -1425,3 +1425,137 @@
     try { console.warn('[qb-signups]', e); } catch (e2) {}
   }
 })();
+/* qb-people.js — the sign-in number on the person card, for the admin and the supervisor only.
+ * The accounts screen lists names and roles but never the number a person signs in with, so the admin
+ * cannot answer the first question of any support call. This adds a read-only line to each card.
+ * It reads private_contacts through the app's own signed-in session and never writes anything. */
+(function () {
+  try {
+    var SB = 'https://cepwwgtnfefljgwmrwma.supabase.co';
+    var KEY = 'sb_publishable_DMd9EaBCYomsCtVw2Xfv7g_u66hJ01q';
+    var TAG = '[qb-people]';
+    var ROLE_AR = { admin: 'المدير', supervisor: 'المشرف', teacher: 'المعلم', assistant: 'المعلم المساعد', parent: 'ولي الأمر', student: 'الطالب' };
+    var st = { allowed: null, map: null, busy: false, started: false };
+
+    function readSession() {
+      try {
+        var raw = localStorage.getItem('sb-cepwwgtnfefljgwmrwma-auth-token');
+        if (!raw) return null;
+        var s = JSON.parse(raw);
+        return s && s.access_token ? s : null;
+      } catch (e) { return null; }
+    }
+    function readMe() {
+      try {
+        var m = JSON.parse(localStorage.getItem('lastme') || '{}');
+        return m && m.me ? m.me : null;
+      } catch (e) { return null; }
+    }
+    function headers(s) { return { apikey: KEY, Authorization: 'Bearer ' + s.access_token }; }
+    function api(s, path) {
+      return fetch(SB + '/rest/v1/' + path, { headers: headers(s) }).then(function (r) {
+        if (!r.ok) throw new Error('http ' + r.status);
+        return r.json();
+      });
+    }
+
+    function load(s) {
+      if (st.map || st.busy) return Promise.resolve(st.map);
+      var me = readMe();
+      var mid = me && me.active_membership_id;
+      if (!mid) return Promise.resolve(null);
+      st.busy = true;
+      return api(s, 'memberships?select=role,academy_id&id=eq.' + encodeURIComponent(mid)).then(function (rows) {
+        var m = rows && rows[0];
+        if (!m) { st.allowed = false; return null; }
+        st.allowed = m.role === 'admin' || m.role === 'supervisor';
+        if (!st.allowed) return null;
+        var acad = m.academy_id;
+        return Promise.all([
+          api(s, 'memberships?select=profile_id,role&academy_id=eq.' + encodeURIComponent(acad)),
+          api(s, 'profiles?select=id,full_name'),
+          api(s, 'private_contacts?select=profile_id,phone')
+        ]).then(function (res) {
+          var mem = res[0] || [], profs = res[1] || [], phones = res[2] || [];
+          var byId = {}, phoneById = {};
+          profs.forEach(function (p) { byId[p.id] = p.full_name || ''; });
+          phones.forEach(function (p) { phoneById[p.profile_id] = p.phone || ''; });
+          var map = {};
+          mem.forEach(function (x) {
+            var name = (byId[x.profile_id] || '').trim();
+            var role = ROLE_AR[x.role] || x.role;
+            var phone = phoneById[x.profile_id] || '';
+            if (!name || !phone) return;
+            var k = name + '|' + role;
+            if (!map[k]) map[k] = [];
+            map[k].push(phone);
+          });
+          st.map = map;
+          return map;
+        });
+      }).catch(function (e) {
+        try { console.warn(TAG, e && e.message); } catch (e2) {}
+        return null;
+      }).then(function (r) { st.busy = false; return r; });
+    }
+
+    function pretty(phone) {
+      var p = String(phone || '');
+      if (p.indexOf('+20') === 0) return '0' + p.slice(3);
+      return p;
+    }
+
+    function paint() {
+      if (!st.allowed || !st.map) return;
+      var root = document.querySelector('.layout');
+      if (!root) return;
+      var main = root.children[1];
+      if (!main) return;
+      var cards = main.querySelectorAll('div');
+      for (var i = 0; i < cards.length; i++) {
+        var card = cards[i];
+        if (card.getAttribute('data-qb-num') === '1') continue;
+        var b = card.querySelector(':scope > b');
+        if (!b) continue;
+        var span = card.querySelector(':scope > span.muted');
+        if (!span) continue;
+        var name = (b.textContent || '').trim();
+        var role = (span.textContent || '').trim();
+        var hit = st.map[name + '|' + role];
+        if (!hit || hit.length !== 1) continue;
+        var host = card.parentElement;
+        if (!host) continue;
+        var line = document.createElement('div');
+        line.className = 'muted qb-login-num';
+        line.setAttribute('dir', 'ltr');
+        line.style.cssText = 'font-size:13px;margin:2px 0 6px;letter-spacing:.2px';
+        line.textContent = 'رقم الدخول: ' + pretty(hit[0]);
+        host.insertBefore(line, card.nextSibling);
+        card.setAttribute('data-qb-num', '1');
+      }
+    }
+
+    function tick() {
+      var s = readSession();
+      if (!s) { st.allowed = null; st.map = null; return; }
+      load(s).then(paint);
+    }
+
+    function boot() {
+      setTimeout(tick, 3000);
+      var obs = new MutationObserver(function () { if (st.allowed && st.map) paint(); });
+      try {
+        var root = document.querySelector('.layout');
+        if (root) obs.observe(root, { childList: true, subtree: true });
+        else obs.observe(document.body, { childList: true, subtree: true });
+      } catch (e) {}
+      setInterval(tick, 120000);
+      window.__qbPeople = { tick: tick, state: st, paint: paint };
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
+  } catch (e) {
+    try { console.warn('[qb-people]', e); } catch (e2) {}
+  }
+})();
