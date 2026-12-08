@@ -1,3 +1,38 @@
+/* qb-editions.js (inlined): which mushaf opens by default, and per-edition saved pages / last position.
+ * Runs first, before the app's module reads storage.
+ *  - DEFAULT: the original mushaf opens on every fresh start. The printed edition is only on when he
+ *    switched to it during the current session (sessionStorage flag set by the toggle's own write).
+ *  - PER EDITION: while the printed edition is on, the app's saved-pages list (qf_saved_pages:*) and its
+ *    last position (qf_page, qf_pos, qf_posed) are read and written under a key with '@p' appended, so
+ *    the two editions never touch each other's. The original keeps the keys it always had. */
+(function () {
+  try {
+    var S = Storage.prototype, rawGet = S.getItem, rawSet = S.setItem, rawRem = S.removeItem;
+    var ls = window.localStorage;
+    function get(k) { try { return rawGet.call(ls, k); } catch (e) { return null; } }
+    try {
+      if (!window.sessionStorage.getItem('qb_paper_s')) rawSet.call(ls, 'qb_paper', '0');
+    } catch (e) {}
+    function paperOn() { return get('qb_paper') !== '0'; }
+    function mapKey(k) {
+      if (typeof k !== 'string') return k;
+      if (!paperOn()) return k;
+      if (/^qf_saved_pages:/.test(k) || /qf_(page|pos|posed)(?![A-Za-z_])/.test(k)) return k + '@p';
+      return k;
+    }
+    S.getItem = function (k) { return this === ls ? rawGet.call(this, mapKey(k)) : rawGet.call(this, k); };
+    S.setItem = function (k, v) {
+      if (this === ls && k === 'qb_paper') {
+        try { window.sessionStorage.setItem('qb_paper_s', '1'); } catch (e) {}
+        var r = rawSet.call(this, k, v);
+        try { window.dispatchEvent(new CustomEvent('qf-saved-changed')); } catch (e) {}
+        return r;
+      }
+      return this === ls ? rawSet.call(this, mapKey(k), v) : rawSet.call(this, k, v);
+    };
+    S.removeItem = function (k) { return this === ls ? rawRem.call(this, mapKey(k)) : rawRem.call(this, k); };
+  } catch (e) { try { console.warn('[qb-editions]', e); } catch (e2) {} }
+})();
 /* qb-ui.js - reader chrome for the printed-edition mushaf.
  * Loaded by index.html after the app. Does three things and touches nothing else:
  *   1. hides the app's bottom bar (التالية / page number / السابقة / حفظ الصفحة) and lets the page take
