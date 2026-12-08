@@ -2199,3 +2199,33 @@
 })();
 
 
+/* qb-balance-note.js — one plain line under the «رصيد الحصص» explanation: a negative balance means classes
+ * were delivered and no payment was recorded, so nobody reads it as a debt the app made up. Text only. */
+(function () {
+  try {
+    var TEXT = 'الرصيد السالب معناه حصص اتعملت ومفيش دفعة متسجلة — مش دين اخترعه البرنامج. سجّل الدفعة وعدد الحصص وهيرجع الرصيد.';
+    function paint() {
+      var heads = document.querySelectorAll('h3');
+      for (var i = 0; i < heads.length; i++) {
+        if ((heads[i].textContent || '').trim() !== 'رصيد الحصص') continue;
+        var card = heads[i].parentElement;
+        if (!card || card.querySelector('.qb-balnote')) return;
+        var d = document.createElement('div');
+        d.className = 'muted qb-balnote';
+        d.style.cssText = 'margin-top:4px;line-height:1.7';
+        d.textContent = TEXT;
+        var anchor = heads[i].nextElementSibling;
+        if (anchor) card.insertBefore(d, anchor.nextSibling);
+        else card.appendChild(d);
+        return;
+      }
+    }
+    setTimeout(paint, 3000);
+    setInterval(paint, 2000);
+    window.__qbBalNote = { paint: paint };
+  } catch (e) {
+    try { console.warn('[qb-balance-note]', e); } catch (e2) {}
+  }
+})();
+
+
