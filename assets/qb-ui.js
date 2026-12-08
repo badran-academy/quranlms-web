@@ -879,22 +879,21 @@
 
   /* ---------- a hanging network must never look like a dead button ----------
    * After a tap on play, if nothing has started within 6 seconds, say so in one short line under the bar.
+   * While it loads the app itself writes «...» in the button, so the test is simply: is anything playing.
    * The line goes away the moment playback starts or the attempt is abandoned. Nothing else is touched. */
   var qbPlayAt = 0;
+  function qbPlaying() {
+    var bs = document.querySelectorAll('[data-bar="1"] button');
+    for (var i = 0; i < bs.length; i++) if ((bs[i].textContent || '').indexOf('إيقاف مؤقت') >= 0) return true;
+    return false;
+  }
   function patchPlayHint() {
     try {
-      var bar = document.querySelector('[data-bar="1"]');
-      if (!bar) return;
-      var bs = bar.querySelectorAll('button'), playBtn = null;
-      for (var i = 0; i < bs.length; i++) {
-        var t = (bs[i].textContent || '').replace(/\s+/g, ' ').trim();
-        if (t === '▶ استماع' || t === '▶ استكمال' || t === '⏸ إيقاف مؤقت') { playBtn = bs[i]; break; }
-      }
-      if (!playBtn) return;
-      var label = (playBtn.textContent || '').replace(/\s+/g, ' ').trim();
       var hint = document.getElementById('qb-playhint');
-      var waiting = qbPlayAt && label !== '⏸ إيقاف مؤقت' && Date.now() - qbPlayAt > 6000 && Date.now() - qbPlayAt < 40000;
-      if (waiting) {
+      var playing = qbPlaying();
+      if (playing) qbPlayAt = 0;
+      var waited = qbPlayAt ? Date.now() - qbPlayAt : 0;
+      if (!playing && waited > 6000 && waited < 40000) {
         if (!hint) {
           hint = document.createElement('div');
           hint.id = 'qb-playhint';
@@ -911,10 +910,9 @@
       if (!t) return;
       var s2 = (t.textContent || '').replace(/\s+/g, ' ').trim();
       if (s2 === '▶ استماع' || s2 === '▶ استكمال') qbPlayAt = Date.now();
-      else qbPlayAt = 0;
+      else if (s2 !== '⏹ إنهاء') qbPlayAt = 0;
     }, true);
   } catch (e) {}
-
   function boot() {
     if (!document.head.contains(style)) document.head.appendChild(style);
     tick();
