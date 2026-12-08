@@ -1823,7 +1823,7 @@
     }
 
     function paint() {
-      if (!st.rows || !st.rows.length || !isAdmin()) return;
+      if (!st.rows || !st.rows.length) return;
       var heads = document.querySelectorAll('h3');
       var host = null;
       for (var i = 0; i < heads.length; i++) {
@@ -1864,7 +1864,7 @@
 
     function tick() {
       var s = session();
-      if (!s || !isAdmin()) return;
+      if (!s) return;
       load(s);
       setTimeout(paint, 400);
     }
