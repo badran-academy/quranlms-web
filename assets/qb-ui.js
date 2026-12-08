@@ -2472,40 +2472,31 @@
         row.parentNode.insertBefore(cap, row.nextSibling);
       }
     }
-    function pairs(sh) {
-      var btns = sh.root.querySelectorAll('button'), rows = [], i;
+    function plain(b) { return String(b.textContent || '').replace(/\s+/g, ' ').trim(); }
+    function isPrev(b) { return /^[\u2039<]?\s*السابقة\s*[\u203a>]?$/.test(plain(b)); }
+    function isNext(b) { return /^[\u203a>]?\s*التالية\s*[\u2039<]?$/.test(plain(b)); }
+    function rowsIn(root) {
+      var btns = root.querySelectorAll('button'), rows = [], i;
       for (i = 0; i < btns.length; i++) {
         var b = btns[i];
-        var t = String(b.textContent || '').replace(/\s+/g, ' ').trim();
-        var isPrev = /^[\u2039<]?\s*السابقة\s*[\u203a>]?$/.test(t);
-        var isNext = /^[\u203a>]?\s*التالية\s*[\u2039<]?$/.test(t);
-        if (!isPrev && !isNext) continue;
+        if (!isPrev(b) && !isNext(b)) continue;
         var row = b.parentElement;
         if (!row || rows.indexOf(row) >= 0) continue;
         if (/استماع|مشاركة|رجوع|إغلاق/.test(String(row.textContent || ''))) continue;
         rows.push(row);
       }
-      if (rows.length < 2) return;
-      var pageRow = null, ayahRow = null;
-      for (i = 0; i < rows.length; i++) {
-        if (String(rows[i].textContent || '').indexOf('صفحة') >= 0) pageRow = rows[i];
-        else if (!ayahRow) ayahRow = rows[i];
-      }
-      if (!pageRow || !ayahRow) return;
-      markPage(pageRow);
-      ayahRow.style.display = 'none';
-      var pb = pageRow.querySelectorAll('button'), nb = ayahRow.querySelectorAll('button');
-      function plain(b) { return String(b.textContent || '').replace(/\s+/g, ' ').trim(); }
-      function isPrev(b) { return /^[\u2039<]?\s*السابقة\s*[\u203a>]?$/.test(plain(b)); }
-      function isNext(b) { return /^[\u203a>]?\s*التالية\s*[\u2039<]?$/.test(plain(b)); }
-      for (var k = 0; k < pb.length; k++) {
+      return rows;
+    }
+    function forward(from, to) {
+      var pb = from.querySelectorAll('button'), nb = to.querySelectorAll('button'), k, i;
+      for (k = 0; k < pb.length; k++) {
         (function (btn) {
           if (btn.__qbf) return;
           btn.__qbf = 1;
           btn.addEventListener('click', function (ev) {
             var wantPrev = isPrev(btn), wantNext = isNext(btn);
             if (!wantPrev && !wantNext) return;
-            var target = null, i;
+            var target = null;
             for (i = 0; i < nb.length; i++) {
               if (wantPrev && isPrev(nb[i])) target = nb[i];
               if (wantNext && isNext(nb[i])) target = nb[i];
@@ -2517,6 +2508,27 @@
           }, true);
         })(pb[k]);
       }
+    }
+    function pairs(sh) {
+      var rows = rowsIn(sh.root), i, ayahRow = null, pageRow = null;
+      for (i = 0; i < rows.length; i++) {
+        if (String(rows[i].textContent || '').indexOf('صفحة') >= 0) { if (!pageRow) pageRow = rows[i]; }
+        else if (!ayahRow) ayahRow = rows[i];
+      }
+      if (!pageRow) {
+        var others = document.querySelectorAll('[data-sheet]');
+        for (i = 0; i < others.length && !pageRow; i++) {
+          if (others[i] === sh.root) continue;
+          var rr = rowsIn(others[i]);
+          for (var j = 0; j < rr.length; j++) {
+            if (String(rr[j].textContent || '').indexOf('صفحة') >= 0) { pageRow = rr[j]; break; }
+          }
+        }
+      }
+      if (!pageRow || !ayahRow) return;
+      ayahRow.style.display = 'none';
+      forward(pageRow, ayahRow);
+      markPage(pageRow);
     }
     function tick() {
       try {
