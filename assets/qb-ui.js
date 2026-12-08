@@ -68,7 +68,7 @@
     '/* tasmee: the app keeps its own bottom bar so «رجوع للمصحف العادي» is reachable */',
     'html:not(.qb-tas) [data-mushaf]{--bbar:0px !important}',
     /* the page sits under the top bar (its height is kept in --mbar) and runs to the bottom edge */
-    'html:not(.qb-tas) [data-frame="1"]{top:calc(var(--mbar,0px) + 3px) !important;bottom:3px !important;left:0 !important;right:0 !important}',
+    'html:not(.qb-tas) [data-frame="1"]{top:3px !important;bottom:3px !important;left:0 !important;right:0 !important}',
     /* the app's own top reading bar carries only: surah, ayah, page search, listen, reader.
      * Everything else in it stays in the app, hidden, and is not removed. */
     '[data-bar="1"][style*="position: absolute"]{padding:4px 6px !important;box-shadow:none !important}',
@@ -91,16 +91,19 @@
     '#qb-scrim{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.4);display:none}',
     '#qb-sheet{position:fixed;top:0;bottom:0;right:0;z-index:71;width:min(310px,86vw);padding:0;',
     'background:#fdf9ec;border-left:1px solid #c9b98a;box-shadow:-6px 0 18px rgba(0,0,0,.25);',
-    'font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:#4a3a12;display:none;direction:rtl;overflow-y:auto;overscroll-behavior:contain}',
-    '#qb-sheet[data-open="1"],#qb-scrim[data-open="1"]{display:block}',
-    '#qb-sheet .qb-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:#8fc9a4;color:#fff;font-weight:800;font-size:17px}',
+    'font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:#4a3a12;display:none;direction:rtl;overflow:hidden;flex-direction:column}',
+    '#qb-scrim[data-open="1"]{display:block}',
+    '#qb-sheet[data-open="1"]{display:flex}',
+    '#qb-items{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}',
+    '#qb-sheet .qb-head{display:flex;align-items:center;justify-content:space-between;padding:8px 16px;background:#8fc9a4;color:#fff;font-weight:800;font-size:16px;flex:0 0 auto}',
     '#qb-sheet .qb-x{background:none;border:0;color:#fff;font-size:22px;cursor:pointer;padding:0 4px}',
-    '#qb-sheet .qb-row{display:flex;align-items:center;gap:8px;margin:0;padding:10px 16px;border-bottom:1px solid #eadfb8}',
+    '#qb-sheet .qb-row{display:flex;align-items:center;gap:8px;margin:0;padding:5px 16px;border-bottom:1px solid #eadfb8;flex:0 0 auto}',
     '#qb-sheet .qb-lab{font-size:13px;font-weight:700;opacity:.8;min-width:50px}',
-    '#qb-sheet input{width:76px;height:36px;text-align:center;font-size:17px;font-weight:700;',
+    '#qb-sheet input{width:76px;height:34px;text-align:center;font-size:17px;font-weight:700;',
     'border:1px solid #c9b98a;border-radius:8px;background:#fff;color:#4a3a12}',
-    '#qb-sheet .qb-item{display:block;width:100%;text-align:right;padding:14px 16px;border:0;border-bottom:1px solid #eadfb8;background:transparent;color:#4a3a12;font-weight:700;font-size:15px;cursor:pointer;font-family:inherit}',
+    '#qb-sheet .qb-item{display:block;width:100%;text-align:right;padding:0 16px;flex:1 1 0;min-height:36px;max-height:48px;border:0;border-bottom:1px solid #eadfb8;background:transparent;color:#4a3a12;font-weight:700;font-size:14.5px;cursor:pointer;font-family:inherit;flex-shrink:0;line-height:1.1}',
     '#qb-sheet .qb-item:active{background:#f1e6c0}',
+    '#qb-sheet #qb-bm{flex:0 0 auto;height:42px}',
     '#qb-sheet .qb-of{font-size:11px;opacity:.75}',
     /* 3. the drag layer */
     '[data-zoom="1"][data-qbdrag="1"]{cursor:grabbing}',
@@ -156,6 +159,7 @@
       out.forEach(function (o) { seen[o.label] = 1; });
     }
     for (var i = 0; i < rows.length; i++) add(rows[i]);
+    out.sort(function (a, b) { return (/دعاء ختم/.test(a.label) ? 1 : 0) - (/دعاء ختم/.test(b.label) ? 1 : 0); });
     for (var j = 0; j < foot.length; j++) if ((foot[j].textContent || '').indexOf('رجوع للمصحف العادي') >= 0) add(foot[j]);
     return out;
   }
@@ -578,7 +582,7 @@
    * These are the app's own controls (its top reading bar). The app opens that bar by a tap on the page and
    * a second tap closes it; here it is kept open. The page search is the one control the app only has in
    * the hidden bottom bar, so a field is added to the top row that drives the app's own page input. */
-  var lastOpen = 0;
+  var lastOpen = 0, autoDone = false;
   function topBar() { return document.querySelector('[data-bar="1"][style*="position: absolute"]'); }
   function footBack() {
     var b = document.querySelectorAll('[data-bar="1"][style*="position: fixed"] button');
@@ -611,7 +615,9 @@
     if (!h || !narrow()) return;
     document.documentElement.classList.toggle('qb-tas', footBack());
     var tb = topBar();
-    if (!tb) { if (!footBack()) openTop(); return; }
+    if (footBack()) autoDone = false;
+    if (!tb) { if (!footBack() && !autoDone) openTop(); return; }
+    autoDone = true;   /* shown once at the start; after that a tap on the page shows and hides it, as the app does */
     /* the app's «⋯ المزيد» only swaps the second row for its longer set; it is hidden, so open it once
      * and the settings, tasmee', tafsir and night mode entries exist for the القائمة list. */
     if (!footBack()) {
@@ -677,7 +683,6 @@
     if (!document.head.contains(style)) document.head.appendChild(style);
     tick();
     setInterval(tick, 700);
-    try { new MutationObserver(function () { if (host() && !topBar() && narrow() && !footBack()) setTimeout(ensureTop, 60); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
     window.addEventListener('resize', tick);
     window.addEventListener('orientationchange', tick);
   }
