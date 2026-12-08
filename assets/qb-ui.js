@@ -1877,3 +1877,170 @@
     try { console.warn('[qb-roles-log]', e); } catch (e2) {}
   }
 })();
+
+
+/* qb-parent-fees.js — the parent's own money, on his own «الاشتراك والدفع» screen: for each of his children,
+ * every invoice with what is due, what has been paid and what is left, then one line with his totals.
+ * Read-only: it only selects invoices and payments, both already readable by a guardian through the
+ * inv_family / pay_family policies. It never writes and never shows the fee plan (admin only). */
+(function () {
+  try {
+    var SB = 'https://cepwwgtnfefljgwmrwma.supabase.co';
+    var KEY = 'sb_publishable_DMd9EaBCYomsCtVw2Xfv7g_u66hJ01q';
+    var st = { busy: false, done: false, me: null, kids: null, rows: null, cur: '' };
+
+    function session() {
+      try {
+        var raw = localStorage.getItem('sb-cepwwgtnfefljgwmrwma-auth-token');
+        var s = raw ? JSON.parse(raw) : null;
+        return s && s.access_token ? s : null;
+      } catch (e) { return null; }
+    }
+    function me() {
+      try { var m = JSON.parse(localStorage.getItem('lastme') || '{}'); return m && m.me ? m.me : null; } catch (e) { return null; }
+    }
+    function get(s, path) {
+      return fetch(SB + '/rest/v1/' + path, { headers: { apikey: KEY, Authorization: 'Bearer ' + s.access_token } })
+        .then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; });
+    }
+    function num(x) { var n = Number(x); return isFinite(n) ? n : 0; }
+    function money(x) { return num(x).toLocaleString('ar-EG', { maximumFractionDigits: 2 }) + (st.cur ? ' ' + st.cur : ''); }
+    function day(x) { try { return new Date(x).toLocaleDateString('ar-EG'); } catch (e) { return x || ''; } }
+
+    function load(s) {
+      if (st.busy || st.done) return;
+      var m = me();
+      if (!m || !m.id) return;
+      st.me = m;
+      st.busy = true;
+      get(s, 'memberships?select=role,academy_id&id=eq.' + encodeURIComponent(m.active_membership_id || '')).then(function (mm) {
+        var mem = mm && mm[0];
+        if (!mem || mem.role !== 'parent') { st.busy = false; st.done = true; return; }
+        st.academy = mem.academy_id;
+        return Promise.all([
+          get(s, 'academies?select=currency&id=eq.' + encodeURIComponent(mem.academy_id)),
+          get(s, 'students?select=id,full_name,parent_id,profile_id&academy_id=eq.' + encodeURIComponent(mem.academy_id) + '&or=(parent_id.eq.' + m.id + ',profile_id.eq.' + m.id + ')'),
+          get(s, 'student_guardians?select=student_id&guardian_id=eq.' + m.id)
+        ]).then(function (res) {
+          st.cur = (res[0] && res[0][0] && res[0][0].currency) || '';
+          var kids = (res[1] || []).slice();
+          var seen = {};
+          kids.forEach(function (k) { seen[k.id] = 1; });
+          var extra = (res[2] || []).map(function (g) { return g.student_id; }).filter(function (id) { return id && !seen[id]; });
+          if (!extra.length) { st.kids = kids; return finish(); }
+          return get(s, 'students?select=id,full_name&id=in.(' + extra.join(',') + ')').then(function (ks) {
+            st.kids = kids.concat(ks || []);
+            return finish();
+          });
+        });
+      }).catch(function () { st.busy = false; st.done = true; });
+
+      function finish() {
+        var ids = (st.kids || []).map(function (k) { return k.id; });
+        if (!ids.length) { st.rows = []; st.busy = false; st.done = true; return; }
+        return get(s, 'invoices?select=id,student_id,month,amount,due_on,voided_at&voided_at=is.null&student_id=in.(' + ids.join(',') + ')&order=month.desc').then(function (invs) {
+          var iids = (invs || []).map(function (i) { return i.id; });
+          var paysP = iids.length ? get(s, 'payments?select=invoice_id,amount,voided_at&voided_at=is.null&invoice_id=in.(' + iids.join(',') + ')') : Promise.resolve([]);
+          return paysP.then(function (pays) {
+            var paid = {};
+            (pays || []).forEach(function (p) { paid[p.invoice_id] = (paid[p.invoice_id] || 0) + num(p.amount); });
+            st.rows = (invs || []).map(function (i) {
+              return { student_id: i.student_id, month: i.month, due: num(i.amount), due_on: i.due_on, paid: paid[i.id] || 0 };
+            });
+            st.busy = false; st.done = true;
+          });
+        });
+      }
+    }
+
+    function build() {
+      var box = document.createElement('div');
+      box.className = 'card qb-pfees';
+      box.style.cssText = 'margin:0 0 12px';
+      var h = document.createElement('h3');
+      h.textContent = 'حسابك وفواتيرك';
+      box.appendChild(h);
+      if (!st.kids || !st.kids.length) {
+        var p0 = document.createElement('div');
+        p0.className = 'muted';
+        p0.textContent = 'مفيش طالب مربوط بحسابك دلوقتي. كلّم الأكاديمية تربط ابنك بحسابك.';
+        box.appendChild(p0);
+        return box;
+      }
+      var byKid = {};
+      (st.rows || []).forEach(function (r) { (byKid[r.student_id] = byKid[r.student_id] || []).push(r); });
+      var totDue = 0, totPaid = 0;
+      st.kids.forEach(function (k) {
+        var mine = byKid[k.id] || [];
+        var kh = document.createElement('div');
+        kh.style.cssText = 'font-size:15px;margin:8px 0 2px';
+        kh.textContent = k.full_name || '';
+        box.appendChild(kh);
+        if (!mine.length) {
+          var none = document.createElement('div');
+          none.className = 'muted';
+          none.textContent = 'مفيش فواتير';
+          box.appendChild(none);
+          return;
+        }
+        var tbl = document.createElement('table');
+        var head = document.createElement('tr');
+        ['الشهر', 'المستحق', 'المدفوع', 'الباقي', 'الحالة'].forEach(function (t) {
+          var th = document.createElement('td');
+          th.className = 'muted';
+          th.style.fontSize = '13px';
+          th.textContent = t;
+          head.appendChild(th);
+        });
+        tbl.appendChild(head);
+        mine.forEach(function (r) {
+          var left = r.due - r.paid;
+          totDue += r.due; totPaid += r.paid;
+          var tr = document.createElement('tr');
+          var late = left > 0.004 && r.due_on && new Date(r.due_on) < new Date();
+          [day(r.month), money(r.due), money(r.paid), money(left), left <= 0.004 ? 'مسددة' : (late ? 'متأخرة' : 'مستحقة')].forEach(function (v, idx) {
+            var td = document.createElement('td');
+            td.textContent = v;
+            if (idx === 4) td.style.color = left <= 0.004 ? '#15803d' : (late ? '#b91c1c' : '#92400e');
+            tr.appendChild(td);
+          });
+          tbl.appendChild(tr);
+        });
+        box.appendChild(tbl);
+      });
+      var sum = document.createElement('div');
+      sum.style.cssText = 'margin-top:10px;font-size:15px';
+      var left = totDue - totPaid;
+      sum.textContent = 'الإجمالي: ' + money(totDue) + ' — اتدفع: ' + money(totPaid) + ' — الباقي عليك: ' + money(left);
+      box.appendChild(sum);
+      return box;
+    }
+
+    function paint() {
+      if (!st.done) return;
+      var heads = document.querySelectorAll('h2,h3,h4');
+      var host = null, card = null;
+      for (var i = 0; i < heads.length; i++) {
+        var t = (heads[i].textContent || '').trim();
+        if (t === 'الاشتراك والدفع' || t === 'Fees & payment') { host = heads[i]; break; }
+      }
+      if (!host) return;
+      card = host.closest('.card') || host.parentElement;
+      var parent = card && card.parentElement;
+      if (!parent || parent.querySelector('.qb-pfees')) return;
+      parent.insertBefore(build(), card);
+    }
+
+    function tick() {
+      var s = session();
+      if (!s) return;
+      load(s);
+      paint();
+    }
+    setTimeout(tick, 3000);
+    setInterval(tick, 2500);
+    window.__qbParentFees = { state: st, tick: tick, paint: paint };
+  } catch (e) {
+    try { console.warn('[qb-parent-fees]', e); } catch (e2) {}
+  }
+})();
