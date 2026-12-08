@@ -2044,3 +2044,160 @@
     try { console.warn('[qb-parent-fees]', e); } catch (e2) {}
   }
 })();
+
+
+/* qb-link-request.js — a parent or a student whose account is not linked to any student sees one card on the
+ * home screen explaining that, and a button «اطلب ربط حسابي». The button sends ONE short message to the
+ * academy admin through the app's own chat (messages table, can_message already allows it, the admin sees it
+ * with the bell), naming the person and the role. It writes nothing else and never repeats after the first send. */
+(function () {
+  try {
+    var SB = 'https://cepwwgtnfefljgwmrwma.supabase.co';
+    var KEY = 'sb_publishable_DMd9EaBCYomsCtVw2Xfv7g_u66hJ01q';
+    var FLAG = 'qb-link-request-sent';
+    var st = { busy: false, done: false, role: null, me: null, academy: null, linked: true };
+
+    function session() {
+      try {
+        var raw = localStorage.getItem('sb-cepwwgtnfefljgwmrwma-auth-token');
+        var s = raw ? JSON.parse(raw) : null;
+        return s && s.access_token ? s : null;
+      } catch (e) { return null; }
+    }
+    function me() {
+      try { var m = JSON.parse(localStorage.getItem('lastme') || '{}'); return m && m.me ? m.me : null; } catch (e) { return null; }
+    }
+    function get(s, path) {
+      return fetch(SB + '/rest/v1/' + path, { headers: { apikey: KEY, Authorization: 'Bearer ' + s.access_token } })
+        .then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; });
+    }
+    function rpc(s, fn, body) {
+      return fetch(SB + '/rest/v1/rpc/' + fn, {
+        method: 'POST',
+        headers: { apikey: KEY, Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body || {})
+      }).then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('http ' + r.status)); });
+    }
+
+    function load(s) {
+      if (st.busy || st.done) return;
+      var m = me();
+      if (!m || !m.id) return;
+      st.me = m;
+      st.busy = true;
+      get(s, 'memberships?select=role,academy_id&id=eq.' + encodeURIComponent(m.active_membership_id || '')).then(function (rows) {
+        var mem = rows && rows[0];
+        if (!mem || (mem.role !== 'parent' && mem.role !== 'student')) { st.done = true; st.busy = false; return; }
+        st.role = mem.role;
+        st.academy = mem.academy_id;
+        return get(s, 'students?select=id&academy_id=eq.' + encodeURIComponent(mem.academy_id) + '&or=(parent_id.eq.' + m.id + ',profile_id.eq.' + m.id + ')').then(function (kids) {
+          if (kids && kids.length) { st.linked = true; st.done = true; st.busy = false; return; }
+          return get(s, 'student_guardians?select=student_id&guardian_id=eq.' + m.id).then(function (g) {
+            st.linked = !!(g && g.length);
+            st.done = true; st.busy = false;
+          });
+        });
+      }).catch(function () { st.busy = false; st.done = true; });
+    }
+
+    function sentFlag() { try { return localStorage.getItem(FLAG) || ''; } catch (e) { return ''; } }
+    function setFlag() { try { localStorage.setItem(FLAG, new Date().toISOString()); } catch (e) {} }
+
+    function send(note, btn, s) {
+      if (st.busy) return;
+      st.busy = true;
+      btn.disabled = true;
+      btn.textContent = 'بيبعت…';
+      rpc(s, 'message_contacts').then(function (list) {
+        var admin = (list || []).filter(function (c) { return c.role === 'admin'; })[0];
+        if (!admin) throw new Error('no admin');
+        var who = st.role === 'parent' ? 'ولي أمر' : 'طالب';
+        var name = (st.me.full_name || '').trim();
+        var body = 'طلب ربط حساب — ' + who + ': ' + name + '. حسابي مش مربوط بـ' + (st.role === 'parent' ? 'أي طالب' : 'ملف طالب') + '، أرجو ربطه عشان الحصص والمتابعة تظهر لي.';
+        return fetch(SB + '/rest/v1/messages', {
+          method: 'POST',
+          headers: { apikey: KEY, Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+          body: JSON.stringify({ academy_id: st.academy, sender_id: st.me.id, recipient_id: admin.id, body: body })
+        }).then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error('http ' + r.status + ' ' + t.slice(0, 90)); }); });
+      }).then(function () {
+        setFlag();
+        btn.textContent = 'اتبعت ✓';
+        note.textContent = 'الطلب وصل للمدير في الرسائل.';
+        st.busy = false;
+      }).catch(function (e) {
+        btn.disabled = false;
+        btn.textContent = 'اطلب ربط حسابي';
+        note.textContent = 'مقدرتش أبعت الطلب، جرّب تاني.';
+        st.busy = false;
+        try { console.warn('[qb-link-request]', e && e.message); } catch (e2) {}
+      });
+    }
+
+    function build() {
+      var box = document.createElement('div');
+      box.className = 'card qb-linkreq';
+      box.style.cssText = 'margin:0 0 12px';
+      var h = document.createElement('h3');
+      h.textContent = st.role === 'parent' ? 'حسابك مش مربوط بطالب' : 'حسابك مش مربوط بملف طالب';
+      box.appendChild(h);
+      var p = document.createElement('div');
+      p.className = 'muted';
+      p.style.cssText = 'line-height:1.7';
+      p.textContent = st.role === 'parent'
+        ? 'مفيش طالب مربوط بحسابك، عشان كده الحصص والمتابعة والفواتير مش بتظهر لك. اطلب من الأكاديمية تربط حسابك بابنك، وهتلاقي كل حاجة بعد كده.'
+        : 'مفيش ملف طالب مربوط بحسابك، عشان كده حصصك ومتابعتك مش بتظهر لك. اطلب من الأكاديمية تربط حسابك بملفك.';
+      box.appendChild(p);
+      var row = document.createElement('div');
+      row.style.cssText = 'margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pri qb-linkreq-go';
+      btn.style.cssText = 'padding:8px 14px;font-size:15px';
+      var note = document.createElement('span');
+      note.className = 'muted';
+      note.style.cssText = 'font-size:13px';
+      if (sentFlag()) { btn.disabled = true; btn.textContent = 'اتبعت ✓'; note.textContent = 'الطلب وصل للمدير في الرسائل.'; }
+      else btn.textContent = 'اطلب ربط حسابي';
+      btn.addEventListener('click', function () {
+        var s = session();
+        if (!s) { note.textContent = 'الجلسة انتهت، سجّل دخول تاني.'; return; }
+        send(note, btn, s);
+      });
+      row.appendChild(btn);
+      row.appendChild(note);
+      box.appendChild(row);
+      return box;
+    }
+
+    function onHome() {
+      var btns = document.querySelectorAll('.layout button.on');
+      for (var i = 0; i < btns.length; i++) {
+        var t = (btns[i].textContent || '');
+        if (t.indexOf('الرئيسية') >= 0 || t.indexOf('Home') >= 0) return true;
+      }
+      return false;
+    }
+
+    function paint() {
+      if (!st.done || st.linked || !st.role) return;
+      if (!onHome()) return;
+      var main = document.querySelector('.layout') && document.querySelector('.layout').children[1];
+      if (!main || main.querySelector('.qb-linkreq')) return;
+      main.insertBefore(build(), main.firstChild);
+    }
+
+    function tick() {
+      var s = session();
+      if (!s) return;
+      load(s);
+      paint();
+    }
+    setTimeout(tick, 3200);
+    setInterval(tick, 2000);
+    window.__qbLinkReq = { state: st, tick: tick, paint: paint, build: build };
+  } catch (e) {
+    try { console.warn('[qb-link-request]', e); } catch (e2) {}
+  }
+})();
+
+
