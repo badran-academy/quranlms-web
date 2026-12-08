@@ -1559,3 +1559,319 @@
     try { console.warn('[qb-people]', e); } catch (e2) {}
   }
 })();
+/* qb-roles.js — the admin can change a person's role after the account exists.
+ * Until now a role was fixed when the account was created: the only way to promote a teacher to
+ * supervisor was to delete the account and build a new one, losing its history. This adds a role
+ * control to the person card in «أولياء الأمور وحسابات الدخول», for the admin only, with a confirm
+ * step, and it never offers to change the signed-in admin's own card. It writes memberships.role and
+ * nothing else. */
+(function () {
+  try {
+    var SB = 'https://cepwwgtnfefljgwmrwma.supabase.co';
+    var KEY = 'sb_publishable_DMd9EaBCYomsCtVw2Xfv7g_u66hJ01q';
+    var TAG = '[qb-roles]';
+    var ROLE_AR = { admin: 'المدير', supervisor: 'المشرف', teacher: 'المعلم', assistant: 'المعلم المساعد', parent: 'ولي الأمر', student: 'الطالب' };
+    var CHOICES = [
+      { v: 'teacher', l: 'معلم' },
+      { v: 'assistant', l: 'معلم مساعد' },
+      { v: 'supervisor', l: 'مشرف' },
+      { v: 'admin', l: 'مدير' }
+    ];
+    var st = { allowed: null, me: null, academy: null, map: null, busy: false };
+
+    function readSession() {
+      try {
+        var raw = localStorage.getItem('sb-cepwwgtnfefljgwmrwma-auth-token');
+        if (!raw) return null;
+        var s = JSON.parse(raw);
+        return s && s.access_token ? s : null;
+      } catch (e) { return null; }
+    }
+    function readMe() {
+      try {
+        var m = JSON.parse(localStorage.getItem('lastme') || '{}');
+        return m && m.me ? m.me : null;
+      } catch (e) { return null; }
+    }
+    function headers(s) {
+      return { apikey: KEY, Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json' };
+    }
+    function api(s, path, opt) {
+      return fetch(SB + '/rest/v1/' + path, opt || { headers: headers(s) }).then(function (r) {
+        if (!r.ok) return r.text().then(function (t) { throw new Error('http ' + r.status + ' ' + t.slice(0, 120)); });
+        return r.text().then(function (t) { return t ? JSON.parse(t) : null; });
+      });
+    }
+
+    function load(s) {
+      if (st.map || st.busy) return Promise.resolve(st.map);
+      var me = readMe();
+      var mid = me && me.active_membership_id;
+      if (!mid) return Promise.resolve(null);
+      st.me = me;
+      st.busy = true;
+      return api(s, 'memberships?select=role,academy_id&id=eq.' + encodeURIComponent(mid)).then(function (rows) {
+        var m = rows && rows[0];
+        if (!m || m.role !== 'admin') { st.allowed = false; return null; }
+        st.allowed = true;
+        st.academy = m.academy_id;
+        return Promise.all([
+          api(s, 'memberships?select=id,profile_id,role&academy_id=eq.' + encodeURIComponent(m.academy_id)),
+          api(s, 'profiles?select=id,full_name')
+        ]).then(function (res) {
+          var mem = res[0] || [], profs = res[1] || [];
+          var byId = {};
+          profs.forEach(function (p) { byId[p.id] = p.full_name || ''; });
+          var map = {};
+          mem.forEach(function (x) {
+            var name = (byId[x.profile_id] || '').trim();
+            if (!name) return;
+            map[name + '|' + (ROLE_AR[x.role] || x.role)] = { membershipId: x.id, profileId: x.profile_id, role: x.role };
+          });
+          st.map = map;
+          return map;
+        });
+      }).catch(function (e) {
+        try { console.warn(TAG, e && e.message); } catch (e2) {}
+        return null;
+      }).then(function (r) { st.busy = false; return r; });
+    }
+
+    function saveRole(s, target, role) {
+      return api(s, 'rpc/admin_set_role', {
+        method: 'POST',
+        headers: headers(s),
+        body: JSON.stringify({ p_membership: target.membershipId, p_role: role })
+      });
+    }
+    function arWhy(e) {
+      var m = (e && e.message) || '';
+      if (/admin only/.test(m)) return 'المدير بس اللي يغيّر الأدوار';
+      if (/bad role/.test(m)) return 'الدور مش معروف';
+      if (/not allowed/.test(m)) return 'مش مسموح تغيّر دوره';
+      if (/owner only/.test(m)) return 'ده حساب مالك المنصة';
+      if (/last admin/.test(m)) return 'لازم يفضل مدير واحد على الأقل في الأكاديمية';
+      if (/not found/.test(m)) return 'مش لقيته في الأكاديمية';
+      return 'خطأ في الاتصال، جرّب تاني';
+    }
+
+    function buildControl(card, target) {
+      var box = document.createElement('div');
+      box.className = 'qb-role-box';
+      box.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 2px';
+      var sel = document.createElement('select');
+      sel.className = 'qb-role-sel';
+      sel.setAttribute('aria-label', 'الدور الجديد');
+      sel.style.cssText = 'padding:6px 8px;border-radius:8px;border:1px solid #cbbf9f;font-family:inherit;font-size:14px';
+      var list = [{ v: target.role, l: ROLE_AR[target.role] || target.role }].concat(
+        CHOICES.filter(function (c) { return c.v !== target.role; })
+      );
+      list.forEach(function (c) {
+        var o = document.createElement('option');
+        o.value = c.v; o.textContent = c.l;
+        if (c.v === target.role) o.selected = true;
+        sel.appendChild(o);
+      });
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sec qb-role-go';
+      btn.textContent = 'غيّر الدور';
+      btn.style.cssText = 'padding:6px 12px;font-size:14px';
+      var note = document.createElement('span');
+      note.className = 'muted';
+      note.style.cssText = 'font-size:13px';
+      box.appendChild(sel); box.appendChild(btn); box.appendChild(note);
+
+      btn.addEventListener('click', function () {
+        var want = sel.value;
+        if (want === target.role) { note.textContent = 'ده دوره الحالي'; return; }
+        box.querySelectorAll('.qb-role-confirm').forEach(function (n) { n.remove(); });
+        var conf = document.createElement('span');
+        conf.className = 'qb-role-confirm';
+        conf.style.cssText = 'display:inline-flex;gap:6px;align-items:center';
+        var yes = document.createElement('button');
+        yes.type = 'button'; yes.className = 'pri'; yes.textContent = 'أيوه، غيّر';
+        yes.style.cssText = 'padding:6px 10px;font-size:14px';
+        var no = document.createElement('button');
+        no.type = 'button'; no.className = 'sec'; no.textContent = 'إلغاء';
+        no.style.cssText = 'padding:6px 10px;font-size:14px';
+        var warn = document.createElement('span');
+        warn.className = 'muted';
+        warn.style.cssText = 'font-size:13px';
+        warn.textContent = want === 'admin' ? 'المدير بيقدر على كل حاجة في الأكاديمية' : '';
+        no.addEventListener('click', function () { conf.remove(); });
+        yes.addEventListener('click', function () {
+          var s = readSession();
+          if (!s) { note.textContent = 'الجلسة انتهت، سجّل دخول تاني'; return; }
+          yes.disabled = true; yes.textContent = 'بيتغيّر…';
+          saveRole(s, target, want).then(function () {
+            note.textContent = 'اتغيّر ✓';
+            st.map = null;
+            try { window.dispatchEvent(new CustomEvent('app-toast', { detail: { text: 'تم تغيير الدور' } })); } catch (e) {}
+            setTimeout(function () { window.location.reload(); }, 700);
+          }).catch(function (e) {
+            yes.disabled = false; yes.textContent = 'أيوه، غيّر';
+            note.textContent = 'مقدرتش أغيّره: ' + arWhy(e);
+            try { console.warn(TAG, e && e.message); } catch (e2) {}
+          });
+        });
+        conf.appendChild(yes); conf.appendChild(no); conf.appendChild(warn);
+        box.appendChild(conf);
+      });
+      return box;
+    }
+
+    function paint() {
+      if (!st.allowed || !st.map) return;
+      var root = document.querySelector('.layout');
+      if (!root) return;
+      var main = root.children[1];
+      if (!main) return;
+      var cards = main.querySelectorAll('div');
+      for (var i = 0; i < cards.length; i++) {
+        var card = cards[i];
+        if (card.getAttribute('data-qb-role') === '1') continue;
+        var b = card.querySelector(':scope > b');
+        if (!b) continue;
+        var span = card.querySelector(':scope > span.muted');
+        if (!span) continue;
+        var name = (b.textContent || '').trim();
+        var role = (span.textContent || '').trim();
+        var target = st.map[name + '|' + role];
+        if (!target) continue;
+        var isSelf = st.me && st.me.id === target.profileId;
+        var host = card.parentElement;
+        if (!host) continue;
+        card.setAttribute('data-qb-role', '1');
+        if (isSelf) continue;
+        host.appendChild(buildControl(card, target));
+      }
+    }
+
+    function tick() {
+      var s = readSession();
+      if (!s) { st.allowed = null; st.map = null; return; }
+      load(s).then(paint);
+    }
+
+    function boot() {
+      setTimeout(tick, 3200);
+      var obs = new MutationObserver(function () { if (st.allowed && st.map) paint(); });
+      try {
+        var root = document.querySelector('.layout');
+        if (root) obs.observe(root, { childList: true, subtree: true });
+      } catch (e) {}
+      window.__qbRoles = { tick: tick, state: st, paint: paint };
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
+  } catch (e) {
+    try { console.warn('[qb-roles]', e); } catch (e2) {}
+  }
+})();
+
+
+/* qb-roles-log.js — inside «سجل التعديلات», show every role change by name: who, from which role to which,
+ * and who did it. The audit trigger already writes the row; this only reads it and adds the detail the plain
+ * log table leaves out (it prints «تعديل» «عضوية» with nothing else). Admin only, read-only, no new writes. */
+(function () {
+  try {
+    var SB = 'https://cepwwgtnfefljgwmrwma.supabase.co';
+    var KEY = 'sb_publishable_DMd9EaBCYomsCtVw2Xfv7g_u66hJ01q';
+    var ROLE_AR = { admin: 'المدير', supervisor: 'المشرف', teacher: 'المعلم', assistant: 'المعلم المساعد', parent: 'ولي الأمر', student: 'الطالب' };
+    var st = { busy: false, rows: null, names: {} };
+
+    function session() {
+      try {
+        var raw = localStorage.getItem('sb-cepwwgtnfefljgwmrwma-auth-token');
+        var s = raw ? JSON.parse(raw) : null;
+        return s && s.access_token ? s : null;
+      } catch (e) { return null; }
+    }
+    function isAdmin() {
+      try { var m = JSON.parse(localStorage.getItem('lastme') || '{}'); return m && m.me && m.me.role === 'admin'; } catch (e) { return false; }
+    }
+    function get(s, path) {
+      return fetch(SB + '/rest/v1/' + path, { headers: { apikey: KEY, Authorization: 'Bearer ' + s.access_token } })
+        .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    }
+
+    function load(s) {
+      if (st.busy || st.rows) return;
+      st.busy = true;
+      get(s, 'edit_log?table_name=eq.memberships&action=eq.UPDATE&select=old_data,new_data,changed_by,at&order=at.desc&limit=60')
+        .then(function (rows) {
+          var mine = (rows || []).filter(function (r) {
+            var a = r.old_data && r.old_data.role, b = r.new_data && r.new_data.role;
+            return a && b && a !== b;
+          }).slice(0, 20);
+          st.rows = mine;
+          var ids = {};
+          mine.forEach(function (r) {
+            if (r.new_data && r.new_data.profile_id) ids[r.new_data.profile_id] = 1;
+            if (r.changed_by) ids[r.changed_by] = 1;
+          });
+          var list = Object.keys(ids);
+          if (!list.length) { st.busy = false; return; }
+          return get(s, 'profiles?select=id,full_name&id=in.(' + list.join(',') + ')').then(function (ps) {
+            (ps || []).forEach(function (p) { st.names[p.id] = p.full_name || ''; });
+            st.busy = false;
+          });
+        }).catch(function () { st.busy = false; });
+    }
+
+    function paint() {
+      if (!st.rows || !st.rows.length || !isAdmin()) return;
+      var heads = document.querySelectorAll('h3');
+      var host = null;
+      for (var i = 0; i < heads.length; i++) {
+        var txt = (heads[i].textContent || '').trim();
+        if (txt === 'سجل التعديلات' || txt === 'Edit log') { host = heads[i]; break; }
+      }
+      if (!host) return;
+      var card = host.parentElement;
+      if (!card || card.querySelector('.qb-rolelog')) return;
+      var box = document.createElement('div');
+      box.className = 'qb-rolelog';
+      box.style.cssText = 'margin:6px 0 10px';
+      var title = document.createElement('div');
+      title.style.cssText = 'font-size:14px;margin-bottom:4px';
+      title.textContent = 'تغييرات الأدوار';
+      box.appendChild(title);
+      var tbl = document.createElement('table');
+      st.rows.forEach(function (r) {
+        var pid = (r.new_data && r.new_data.profile_id) || '';
+        var tr = document.createElement('tr');
+        var tds = [
+          new Date(r.at).toLocaleString('ar-EG'),
+          st.names[pid] || '—',
+          (ROLE_AR[r.old_data.role] || r.old_data.role) + ' ← ' + (ROLE_AR[r.new_data.role] || r.new_data.role),
+          st.names[r.changed_by] || '—'
+        ];
+        tds.forEach(function (v, k) {
+          var td = document.createElement('td');
+          td.textContent = v;
+          if (k === 3) td.className = 'muted';
+          tr.appendChild(td);
+        });
+        tbl.appendChild(tr);
+      });
+      box.appendChild(tbl);
+      host.parentNode.insertBefore(box, host.nextSibling);
+    }
+
+    function tick() {
+      var s = session();
+      if (!s || !isAdmin()) return;
+      load(s);
+      setTimeout(paint, 400);
+    }
+    setTimeout(tick, 3000);
+    var obs = new MutationObserver(function () { if (st.rows) paint(); });
+    try { obs.observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+    window.__qbRoleLog = { state: st, tick: tick, paint: paint };
+  } catch (e) {
+    try { console.warn('[qb-roles-log]', e); } catch (e2) {}
+  }
+})();
