@@ -1756,6 +1756,7 @@
 
     function boot() {
       setTimeout(tick, 3200);
+      setInterval(function () { if (st.map) paint(); }, 1200);
       var obs = new MutationObserver(function () { if (st.allowed && st.map) paint(); });
       try {
         var root = document.querySelector('.layout');
@@ -1868,6 +1869,7 @@
       setTimeout(paint, 400);
     }
     setTimeout(tick, 3000);
+    setInterval(tick, 4000);
     var obs = new MutationObserver(function () { if (st.rows) paint(); });
     try { obs.observe(document.body, { childList: true, subtree: true }); } catch (e) {}
     window.__qbRoleLog = { state: st, tick: tick, paint: paint };
