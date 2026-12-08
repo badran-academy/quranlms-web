@@ -821,8 +821,10 @@
       var sc = Math.min(availW / QB_W0, availH / QB_H0);
       if (!(sc > 0.2 && sc < 4)) sc = 1;
       var tx = (availW - QB_W0 * sc) / 2, ty = (availH - QB_H0 * sc) / 2;
-      z.style.setProperty('width', QB_W0 + 'px', 'important');
-      z.style.setProperty('height', QB_H0 + 'px', 'important');
+      /* the page's own box is left to the app: it re-fits each page (a page that opens a surah carries a banner
+       * and has 19px less room), and the frozen frame height is what stops the keyboard, the bar or the footer
+       * from changing that fit. Pinning the box height here made twelve pages spill their last line. */
+      z.style.removeProperty('height');
       z.style.setProperty('transform-origin', '0 0', 'important');
       z.style.setProperty('transform', 'translate(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px) scale(' + sc.toFixed(5) + ')', 'important');
     } catch (e) {}
