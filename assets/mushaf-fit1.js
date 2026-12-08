@@ -128,7 +128,19 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
       }
       if(gl>=0&&gr>gl&&gt>=0&&gb>gt&&(gr-gl)>w*0.5&&(gb-gt)>h*0.5){
         var fw=gr-gl+1,fh=gb-gt+1;
-        if(fw>=w*0.75&&fh>=h*0.75){cache[u]={w:w,h:h,l:gl,t:gt,r:w-1-gr,b:h-1-gb};return cb(cache[u])}
+        if(fw>=w*0.75&&fh>=h*0.75){
+          // The hizb ornaments are printed in the margin and overlap the frame's border band, so a crop
+          // on the border leaves a half-cut ornament at the edge. Step inside the border band on all
+          // four sides: every page's frame is the same size, so every page keeps the same crop.
+          var bw=0,bh=0;
+          while(gl+bw<gr&&colFrac(gl+bw)>0.5)bw++;
+          while(gr-bw>gl&&colFrac(gr-bw)>0.5)bw++;
+          while(gt+bh<gb&&rowFrac(gt+bh)>0.5)bh++;
+          while(gb-bh>gt&&rowFrac(gb-bh)>0.5)bh++;
+          var il=gl+bw, ir=gr-bw, it=gt+bh, ib=gb-bh;
+          if(ir-il>w*0.4&&ib-it>h*0.4){cache[u]={w:w,h:h,l:il,t:it,r:w-1-ir,b:h-1-ib};return cb(cache[u])}
+          cache[u]={w:w,h:h,l:gl,t:gt,r:w-1-gr,b:h-1-gb};return cb(cache[u])
+        }
         cache[u]={w:w,h:h,l:0,t:0,r:0,b:0};return cb(cache[u])
       }
       var l=0;while(l<w-1&&colWhite(l))l++;
