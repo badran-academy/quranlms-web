@@ -2282,3 +2282,73 @@
 })();
 
 
+/* qb-page-link.js — ?page=N for the mushaf.
+ * Two halves, both outside the app:
+ *  1. opening ...?app=mushaf&page=N lands on that page: before the app mounts, its own saved page key
+ *     (u:<profile>:qf_page, or qf_page when nobody is signed in) is set to N, which is the same value the
+ *     app writes when the reader turns pages, so the page is laid out by the app itself - nothing is pinned
+ *     or re-fitted from outside. A page that is missing, not a number, or outside 1..604 changes nothing and
+ *     the reader stays where he was.
+ *  2. the address carries the page he is on: whenever the app writes a new page number, the address is
+ *     updated in place with replaceState, so no history entries are added and the back button is untouched.
+ * Mushaf only: the academy app never gets a page parameter. */
+(function () {
+  try {
+    if (!/[?&]app=mushaf/.test(location.search)) return;
+    var MAX = 604;
+    var SEED = 'qb_page_seed';
+    function pageKey() {
+      try {
+        var m = JSON.parse(localStorage.getItem('lastme') || '{}');
+        var id = m && m.me && m.me.id;
+        return id ? 'u:' + id + ':qf_page' : 'qf_page';
+      } catch (e) { return 'qf_page'; }
+    }
+    function wanted() {
+      var m = /[?&]page=(\d+)/.exec(location.search);
+      if (!m) return 0;
+      var n = +m[1];
+      return n >= 1 && n <= MAX ? n : 0;
+    }
+    var want = wanted();
+    if (want) {
+      try { localStorage.setItem(pageKey(), String(want)); } catch (e) {}
+    }
+    var last = null;
+    function sync() {
+      try {
+        var v = localStorage.getItem(pageKey());
+        if (!v) return;
+        var n = +v;
+        if (!(n >= 1 && n <= MAX) || n === last) return;
+        last = n;
+        var u = new URL(location.href);
+        if (u.searchParams.get('page') === String(n)) return;
+        u.searchParams.set('page', String(n));
+        history.replaceState(history.state || null, '', u.pathname + u.search + u.hash);
+      } catch (e) {}
+    }
+    setInterval(sync, 700);
+    setTimeout(sync, 1200);
+    if (want) {
+      setTimeout(function () {
+        try {
+          if (sessionStorage.getItem(SEED) === '1') return;
+          var shown = +(localStorage.getItem(pageKey()) || 0);
+          if (shown === want) return;
+          var k = null;
+          for (var i = 0; i < localStorage.length; i++) {
+            var kk = localStorage.key(i);
+            if (/(^|:)qf_page$/.test(kk)) { k = kk; break; }
+          }
+          if (!k) return;
+          sessionStorage.setItem(SEED, '1');
+          localStorage.setItem(k, String(want));
+          location.replace(location.href);
+        } catch (e) {}
+      }, 3500);
+    }
+  } catch (e) { try { console.warn('[qb-page-link]', e); } catch (e2) {} }
+})();
+
+
