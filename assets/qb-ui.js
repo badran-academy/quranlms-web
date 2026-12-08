@@ -1842,12 +1842,12 @@
       box.appendChild(title);
       var tbl = document.createElement('table');
       st.rows.forEach(function (r) {
-        var pid = (r.new_data && r.new_data.profile_id) || '';
+        var pid = (r.new_data && r.new_data.profile_id) || (r.old_data && r.old_data.profile_id) || '';
         var tr = document.createElement('tr');
         var tds = [
           new Date(r.at).toLocaleString('ar-EG'),
           st.names[pid] || '—',
-          (ROLE_AR[r.old_data.role] || r.old_data.role) + ' ← ' + (ROLE_AR[r.new_data.role] || r.new_data.role),
+          'من ' + (ROLE_AR[r.old_data.role] || r.old_data.role) + ' إلى ' + (ROLE_AR[r.new_data.role] || r.new_data.role),
           st.names[r.changed_by] || '—'
         ];
         tds.forEach(function (v, k) {
