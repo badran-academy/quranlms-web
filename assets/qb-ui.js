@@ -2353,38 +2353,67 @@
 
 
 
-/* qb-tafsir-verse.js - the single-ayah tafsir screen in the mushaf only.
- *  1. The ayah itself, in the mushaf script, sits above its explanation, and the tafsir book's name is a
- *     small line over the explanation, so the verse and its tafsir can never be read as the same thing.
- *     The text comes from the same public quran.com endpoint the app already uses for the verse it shares.
- *  2. When that screen carries two prev/next pairs - one around «صفحة N» and one above it - the upper pair
- *     is hidden, and the pair that stays moves the reader to the previous/next ayah by passing the click to the
- *     ayah pair, so the buttons on the tafsir tab always do something. The page number between them is not touched.
- *     If the screen has only one pair, it is left alone: no control ever disappears from a screen that has no
- *     second way to move.
- * Nothing outside that one sheet is touched: the reader's bar, the page frame, the footer, the page-tafsir
- * sheet and every other screen keep their own buttons and their own text. If anything here fails the sheet
- * stays exactly as it is today. */
+/* qb-tafsir-verse.js - the mushaf's single-ayah tafsir screen, and nothing else.
+ *  1. The ayah itself, in the mushaf script, sits above its explanation, with the tafsir book's name as a small
+ *     line over the explanation, so a verse and its tafsir can never be read as the same thing. The text comes
+ *     from the same public quran.com endpoint the app already uses for the verse it shares.
+ *  2. While that sheet is open the sheet's own ayah pair is hidden, and the page row that the mushaf draws at the
+ *     bottom of the screen turns ayah by ayah instead of turning pages; the number between its two buttons keeps
+ *     showing the page the ayah sits on and follows the ayah as it moves. The row goes back to turning pages the
+ *     moment the sheet closes, and a screen with no such row is left exactly as it is.
+ *  3. The mushaf re-fits the page text after a page turn, which reads as the page shaking against the tafsir. The
+ *     page's own lines are held hidden for a beat after the text changes and then shown at the size the app
+ *     settled on: no size is pinned from outside, nothing is covered, the frame and the bar do not move.
+ * Every other screen keeps its own buttons and its own text. If anything here fails, the app stays as it is. */
 (function () {
   try {
     var NAMES = {"الفاتحة": 1, "البقرة": 2, "آل عمران": 3, "النساء": 4, "المائدة": 5, "الأنعام": 6, "الأعراف": 7, "الأنفال": 8, "التوبة": 9, "يونس": 10, "هود": 11, "يوسف": 12, "الرعد": 13, "ابراهيم": 14, "الحجر": 15, "النحل": 16, "الإسراء": 17, "الكهف": 18, "مريم": 19, "طه": 20, "الأنبياء": 21, "الحج": 22, "المؤمنون": 23, "النور": 24, "الفرقان": 25, "الشعراء": 26, "النمل": 27, "القصص": 28, "العنكبوت": 29, "الروم": 30, "لقمان": 31, "السجدة": 32, "الأحزاب": 33, "سبإ": 34, "فاطر": 35, "يس": 36, "الصافات": 37, "ص": 38, "الزمر": 39, "غافر": 40, "فصلت": 41, "الشورى": 42, "الزخرف": 43, "الدخان": 44, "الجاثية": 45, "الأحقاف": 46, "محمد": 47, "الفتح": 48, "الحجرات": 49, "ق": 50, "الذاريات": 51, "الطور": 52, "النجم": 53, "القمر": 54, "الرحمن": 55, "الواقعة": 56, "الحديد": 57, "المجادلة": 58, "الحشر": 59, "الممتحنة": 60, "الصف": 61, "الجمعة": 62, "المنافقون": 63, "التغابن": 64, "الطلاق": 65, "التحريم": 66, "الملك": 67, "القلم": 68, "الحاقة": 69, "المعارج": 70, "نوح": 71, "الجن": 72, "المزمل": 73, "المدثر": 74, "القيامة": 75, "الانسان": 76, "المرسلات": 77, "النبإ": 78, "النازعات": 79, "عبس": 80, "التكوير": 81, "الإنفطار": 82, "المطففين": 83, "الإنشقاق": 84, "البروج": 85, "الطارق": 86, "الأعلى": 87, "الغاشية": 88, "الفجر": 89, "البلد": 90, "الشمس": 91, "الليل": 92, "الضحى": 93, "الشرح": 94, "التين": 95, "العلق": 96, "القدر": 97, "البينة": 98, "الزلزلة": 99, "العاديات": 100, "القارعة": 101, "التكاثر": 102, "العصر": 103, "الهمزة": 104, "الفيل": 105, "قريش": 106, "الماعون": 107, "الكوثر": 108, "الكافرون": 109, "النصر": 110, "المسد": 111, "الإخلاص": 112, "الفلق": 113, "الناس": 114};
-    var mem = {};
+    var mem = {}, vmem = {};
     function num(s) { return +String(s).replace(/[\u0660-\u0669]/g, function (d) { return '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.indexOf(d); }); }
+    function plain(b) { return String(b.textContent || '').replace(/\s+/g, ' ').trim(); }
+    function isPrev(b) { return /^[\u2039<]?\s*السابقة\s*[\u203a>]?$/.test(plain(b)); }
+    function isNext(b) { return /^[\u203a>]?\s*التالية\s*[\u2039<]?$/.test(plain(b)); }
     function findSheet() {
-      var all = document.querySelectorAll('[data-sheet]');
-      for (var i = 0; i < all.length; i++) {
+      var all = document.querySelectorAll('[data-sheet]'), i;
+      for (i = 0; i < all.length; i++) {
         var b = all[i].querySelector('b');
-        var t = b ? String(b.textContent || '').replace(/\s+/g, ' ').trim() : '';
+        var t = b ? plain(b) : '';
         var m = /^سورة (.+) — آية ([\u0660-\u06690-9]+)$/.exec(t);
         if (m && NAMES[m[1]]) return { root: all[i], head: t, s: NAMES[m[1]], a: num(m[2]) };
       }
       return null;
     }
-    function box(root) {
+    function contentBox(root) {
       var kids = root.children, i;
       for (i = 0; i < kids.length; i++) {
-        var st = String(kids[i].getAttribute('style') || '');
-        if (st.indexOf('overflow-y') >= 0) return kids[i];
+        if (String(kids[i].getAttribute('style') || '').indexOf('overflow-y') >= 0) return kids[i];
+      }
+      return null;
+    }
+    function rowsIn(root) {
+      var btns = root.querySelectorAll('button'), rows = [], i;
+      for (i = 0; i < btns.length; i++) {
+        var b = btns[i];
+        if (!isPrev(b) && !isNext(b)) continue;
+        var row = b.parentElement;
+        if (!row || rows.indexOf(row) >= 0) continue;
+        if (/استماع|مشاركة|رجوع|إغلاق/.test(String(row.textContent || ''))) continue;
+        rows.push(row);
+      }
+      return rows;
+    }
+    // the page row the mushaf draws at the bottom of the screen, outside every sheet
+    function pageRow() {
+      var kids = document.body.children, i, j;
+      for (i = 0; i < kids.length; i++) {
+        var el = kids[i];
+        if (!el || el.getAttribute('data-sheet') || el.getAttribute('data-bar')) continue;
+        var t = String(el.textContent || '').replace(/\s+/g, ' ');
+        if (!/صفحة/.test(t) || !/السابقة/.test(t) || !/التالية/.test(t)) continue;
+        var btns = el.querySelectorAll('button');
+        var hasPrev = false, hasNext = false;
+        for (j = 0; j < btns.length; j++) { if (isPrev(btns[j])) hasPrev = true; if (isNext(btns[j])) hasNext = true; }
+        if (hasPrev && hasNext) return el;
       }
       return null;
     }
@@ -2398,12 +2427,13 @@
             var t = d && d.verse && d.verse.text_uthmani;
             if (!t) return;
             mem[k] = String(t);
+            if (d.verse.page_number) vmem[k] = +d.verse.page_number;
             cb(mem[k]);
           })['catch'](function () {});
       } catch (e) {}
     }
-    function put(sh) {
-      var b = box(sh.root);
+    function putVerse(sh) {
+      var b = contentBox(sh.root);
       if (!b) return;
       var old = b.querySelector('[data-qbv]');
       if (old && old.getAttribute('data-qbv') === sh.head) return;
@@ -2412,14 +2442,11 @@
       v.setAttribute('data-qbv', sh.head);
       v.style.cssText = 'font-size:1.15em;line-height:2.15;padding:2px 0 8px;border-bottom:1px solid rgba(128,128,128,.35);margin-bottom:8px;';
       b.insertBefore(v, b.firstChild);
-      var book = '';
-      try {
-        var btn = sh.root.querySelectorAll('button');
-        for (var i = 0; i < btn.length; i++) {
-          var bt = String(btn[i].textContent || '');
-          if (bt.indexOf('▾') >= 0) { book = bt.replace('▾', '').trim(); break; }
-        }
-      } catch (e) {}
+      var book = '', btns = sh.root.querySelectorAll('button'), i;
+      for (i = 0; i < btns.length; i++) {
+        var bt = String(btns[i].textContent || '');
+        if (bt.indexOf('▾') >= 0) { book = bt.replace('▾', '').trim(); break; }
+      }
       var lab = document.createElement('div');
       lab.setAttribute('data-qbl', '1');
       lab.style.cssText = 'font-size:.8em;opacity:.75;margin-bottom:4px;';
@@ -2430,70 +2457,17 @@
         if (!now || now.head !== head || !v.parentNode) return;
         v.textContent = '﴿' + t + '﴾';
         var last = b.lastElementChild;
-        if (last && last !== v && String(last.className || '').indexOf('muted') < 0 && !b.querySelector('[data-qbl]')) {
-          b.insertBefore(lab, last);
-        }
+        if (last && last !== v && String(last.className || '').indexOf('muted') < 0 && !b.querySelector('[data-qbl]')) b.insertBefore(lab, last);
       });
     }
-    function storedPage() {
-      try {
-        var v = '';
-        var m = JSON.parse(localStorage.getItem('lastme') || '{}');
-        var id = m && m.me && m.me.id;
-        if (id) v = localStorage.getItem('u:' + id + ':qf_page') || '';
-        if (!v) {
-          for (var i = 0; i < localStorage.length; i++) {
-            var kk = localStorage.key(i);
-            if (/(^|:)qf_page$/.test(kk)) { v = localStorage.getItem(kk) || ''; break; }
-          }
-        }
-        var n = +v;
-        return n >= 1 && n <= 604 ? n : 0;
-      } catch (e) { return 0; }
-    }
-    function markPage(row) {
-      var el = row.querySelector('span'), i;
-      if (!el) {
-        var kids = row.children;
-        for (i = 0; i < kids.length; i++) if (/صفحة/.test(String(kids[i].textContent || ''))) { el = kids[i]; break; }
-      }
-      if (!el) return;
-      var n = storedPage();
-      if (n) {
-        var want = 'صفحة ' + n.toLocaleString('ar-EG');
-        if (String(el.textContent || '').replace(/\s+/g, ' ').trim() !== want) el.textContent = want;
-      }
-      el.style.opacity = '.8';
-      if (!row.querySelector('[data-qbc]') && row.parentNode) {
-        var cap = document.createElement('div');
-        cap.setAttribute('data-qbc', '1');
-        cap.style.cssText = 'font-size:12px;opacity:.6;text-align:center;margin-top:-4px;';
-        cap.textContent = 'موضع الآية في المصحف';
-        row.parentNode.insertBefore(cap, row.nextSibling);
-      }
-    }
-    function plain(b) { return String(b.textContent || '').replace(/\s+/g, ' ').trim(); }
-    function isPrev(b) { return /^[\u2039<]?\s*السابقة\s*[\u203a>]?$/.test(plain(b)); }
-    function isNext(b) { return /^[\u203a>]?\s*التالية\s*[\u2039<]?$/.test(plain(b)); }
-    function rowsIn(root) {
-      var btns = root.querySelectorAll('button'), rows = [], i;
-      for (i = 0; i < btns.length; i++) {
-        var b = btns[i];
-        if (!isPrev(b) && !isNext(b)) continue;
-        var row = b.parentElement;
-        if (!row || rows.indexOf(row) >= 0) continue;
-        if (/استماع|مشاركة|رجوع|إغلاق/.test(String(row.textContent || ''))) continue;
-        rows.push(row);
-      }
-      return rows;
-    }
-    function forward(from, to) {
-      var pb = from.querySelectorAll('button'), nb = to.querySelectorAll('button'), k, i;
+    function forward(row, ayahRow) {
+      var pb = row.querySelectorAll('button'), nb = ayahRow.querySelectorAll('button'), k, i;
       for (k = 0; k < pb.length; k++) {
         (function (btn) {
           if (btn.__qbf) return;
           btn.__qbf = 1;
           btn.addEventListener('click', function (ev) {
+            if (!findSheet()) return; // sheet closed: the row turns pages again, untouched
             var wantPrev = isPrev(btn), wantNext = isNext(btn);
             if (!wantPrev && !wantNext) return;
             var target = null;
@@ -2509,35 +2483,90 @@
         })(pb[k]);
       }
     }
-    function pairs(sh) {
-      var rows = rowsIn(sh.root), i, ayahRow = null, pageRow = null;
-      for (i = 0; i < rows.length; i++) {
-        if (String(rows[i].textContent || '').indexOf('صفحة') >= 0) { if (!pageRow) pageRow = rows[i]; }
-        else if (!ayahRow) ayahRow = rows[i];
-      }
-      if (!pageRow) {
-        var others = document.querySelectorAll('[data-sheet]');
-        for (i = 0; i < others.length && !pageRow; i++) {
-          if (others[i] === sh.root) continue;
-          var rr = rowsIn(others[i]);
-          for (var j = 0; j < rr.length; j++) {
-            if (String(rr[j].textContent || '').indexOf('صفحة') >= 0) { pageRow = rr[j]; break; }
-          }
-        }
-      }
-      if (!pageRow || !ayahRow) return;
+    function setPage(row, n) {
+      if (!n) return;
+      var span = row.querySelector('span');
+      if (!span) return;
+      var want = 'صفحة ' + n.toLocaleString('ar-EG');
+      if (plain(span) !== want) span.textContent = want;
+    }
+    function nameRow(sh) {
+      var rows = rowsIn(sh.root), ayahRow = rows.length ? rows[0] : null;
+      var pr = pageRow();
+      if (!pr || !ayahRow) return;
       ayahRow.style.display = 'none';
-      forward(pageRow, ayahRow);
-      markPage(pageRow);
+      forward(pr, ayahRow);
+      var k = sh.s + ':' + sh.a;
+      if (vmem[k]) { setPage(pr, vmem[k]); return; }
+      try {
+        fetch('https://api.quran.com/api/v4/verses/by_key/' + k + '?fields=text_uthmani')
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            var n = d && d.verse && d.verse.page_number;
+            if (!n) return;
+            vmem[k] = +n;
+            var now = findSheet();
+            if (now && now.head === sh.head) setPage(pr, +n);
+          })['catch'](function () {});
+      } catch (e) {}
     }
     function tick() {
       try {
+        watch();
+        watchSheets();
         var sh = findSheet();
         if (!sh) return;
-        put(sh);
-        pairs(sh);
+        putVerse(sh);
+        nameRow(sh);
       } catch (e) {}
     }
+    // the page's own lines are held hidden for a beat after the text changes, then shown at the settled size
+    var st = document.createElement('style');
+    st.textContent = '[data-frame] [data-line]{transition:opacity .12s}[data-frame][data-qbsettle] [data-line]{opacity:0 !important}' +
+      '[data-sheet][data-qbsettle] > div[style*="overflow-y"]{opacity:0 !important}' +
+      '[data-sheet] > div[style*="overflow-y"]{transition:opacity .12s}';
+    (document.head || document.documentElement).appendChild(st);
+    var tmr = 0, frame = null, mo = null;
+    function settle() {
+      if (!frame) return;
+      frame.setAttribute('data-qbsettle', '1');
+      clearTimeout(tmr);
+      tmr = setTimeout(function () { if (frame) frame.removeAttribute('data-qbsettle'); }, 220);
+    }
+    var sheetWatched = null, sheetMo = null, sheetTmr = 0;
+    function sheetSettle(root) {
+      root.setAttribute('data-qbsettle', '1');
+      clearTimeout(sheetTmr);
+      sheetTmr = setTimeout(function () { try { root.removeAttribute('data-qbsettle'); } catch (e) {} }, 420);
+    }
+    function watchSheets() {
+      var all = document.querySelectorAll('[data-sheet]'), i, pick = null;
+      for (i = 0; i < all.length; i++) {
+        var t = String(all[i].innerText || '').replace(/\s+/g, ' ');
+        if (t.indexOf('التفسير') >= 0 || /سورة .+ — آية /.test(t)) { pick = all[i]; break; }
+      }
+      if (!pick || pick === sheetWatched) return;
+      sheetWatched = pick;
+      try {
+        if (sheetMo) sheetMo.disconnect();
+        var box = null, kids = pick.children, k;
+        for (k = 0; k < kids.length; k++) if (String(kids[k].getAttribute('style') || '').indexOf('overflow-y') >= 0) box = kids[k];
+        if (!box) return;
+        sheetMo = new MutationObserver(function () { sheetSettle(pick); });
+        sheetMo.observe(box, { childList: true, subtree: true, characterData: true });
+      } catch (e) {}
+    }
+    function watch() {
+      var f = document.querySelector('[data-frame]');
+      if (!f || f === frame) return;
+      frame = f;
+      try {
+        if (mo) mo.disconnect();
+        mo = new MutationObserver(function () { settle(); });
+        mo.observe(frame, { childList: true, subtree: true, characterData: true });
+      } catch (e) {}
+    }
+    watch();
     setInterval(tick, 700);
     setTimeout(tick, 600);
   } catch (e) { try { console.warn('[qb-tafsir-verse]', e); } catch (e2) {} }
