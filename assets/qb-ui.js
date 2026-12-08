@@ -114,6 +114,11 @@
     } catch (e) { return false; }
   }
   var realFetch = typeof window.fetch === 'function' ? window.fetch.bind(window) : null;
+  /* A cached answer is only trusted while it still plays. The URLs the app gets back are plain static files
+   * (mirrors.quranicaudio.com/everyayah/...), with no signature and no expiry, so the 30-day cache cannot go
+   * stale by itself. If one ever stops working (a dead mirror, a moved file), the media error drops that
+   * answer and taps play once more, so the app refetches it from the network instead of failing forever. */
+  var qbAuLast = null, qbAuRetryAt = 0;
   if (realFetch) {
     window.fetch = function (input, init) {
       try {
@@ -130,6 +135,7 @@
             var qk = 'qb_au:' + qb.op + ':' + qb.reciter + ':' + qb.chapter, qc = null;
             try { qc = JSON.parse(window.localStorage.getItem(qk) || 'null'); } catch (e) {}
             if (qc && qc.b && Date.now() - (qc.t || 0) < 2592e6) {
+              qbAuLast = qk;
               try { realFetch(input, init).then(function (r) { return r.text(); }).then(function (t) { try { window.localStorage.setItem(qk, JSON.stringify({ t: Date.now(), b: t })); } catch (e) {} }).catch(function () {}); } catch (e) {}
               return Promise.resolve(new Response(qc.b, { status: 200, headers: { 'Content-Type': 'application/json' } }));
             }
@@ -150,6 +156,28 @@
       return realFetch(input, init);
     };
   }
+  try {
+    document.addEventListener('error', function (e) {
+      var t = e.target;
+      if (!t || (t.tagName !== 'AUDIO' && t.tagName !== 'VIDEO')) return;
+      if (!qbAuLast || Date.now() - qbAuRetryAt < 10000) return;
+      var k = qbAuLast; qbAuLast = null; qbAuRetryAt = Date.now();
+      try { window.localStorage.removeItem(k); } catch (e2) {}
+      setTimeout(function () {
+        try {
+          var bs = document.querySelectorAll('[data-bar="1"] button');
+          for (var i = 0; i < bs.length; i++) {
+            var s2 = (bs[i].textContent || '').replace(/\s+/g, ' ').trim();
+            if (s2 === '▶ استماع' || s2 === '▶ استكمال') { bs[i].click(); return; }
+          }
+        } catch (e3) {}
+      }, 700);
+    }, true);
+    document.addEventListener('playing', function (e) {
+      var t = e.target;
+      if (t && (t.tagName === 'AUDIO' || t.tagName === 'VIDEO')) qbAuLast = null;
+    }, true);
+  } catch (e) {}
   var TAG = '[qb-ui]';
   /* Finger-following paging is OFF while it is not smooth enough for the phone: he reported the same
    * shake three times, so the app's own swipe pages again for now. The whole drag path stays in this file
