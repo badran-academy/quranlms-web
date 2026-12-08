@@ -2229,3 +2229,28 @@
 })();
 
 
+/* qb-schedule-ro.js — the student-file screen (and the family view of it) reads a `ro` flag that the deployed
+ * pages chunk lost when it was built: the alias is dropped, so the screen throws ReferenceError R0 and shows the
+ * crash screen. This restores the flag before the app module runs: read-only for a parent or a student (the
+ * family view), editable for admin / supervisor / teacher, which is what the source does. */
+(function () {
+  try {
+    function role() {
+      try {
+        var m = JSON.parse(localStorage.getItem('lastme') || '{}');
+        var me = m.me || {}, mems = m.mems || [];
+        var cur = null;
+        for (var i = 0; i < mems.length; i++) if (mems[i] && mems[i].id === me.active_membership_id) { cur = mems[i]; break; }
+        if (!cur && mems.length) cur = mems[0];
+        return (cur && cur.role) || '';
+      } catch (e) { return ''; }
+    }
+    Object.defineProperty(window, 'R0', {
+      configurable: true,
+      enumerable: false,
+      get: function () { var r = role(); return r === 'parent' || r === 'student'; }
+    });
+  } catch (e) { try { console.warn('[qb-schedule-ro]', e); } catch (e2) {} }
+})();
+
+
