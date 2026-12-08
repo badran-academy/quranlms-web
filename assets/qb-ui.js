@@ -1,3 +1,13 @@
+/* «كأنها صفحة متصورة»: one fixed page geometry everywhere. This runs at parse time, before the app's module
+ * executes, so the app measures a 360-reference page box on every phone and lays the text out for it. */
+(function () {
+  try {
+    var st = document.createElement('style');
+    st.id = 'qb-pin-ref';
+    st.textContent = '[data-zoom="1"]{width:352px !important;height:671px !important}';
+    (document.head || document.documentElement).appendChild(st);
+  } catch (e) {}
+})();
 /* qb-editions.js (inlined): which mushaf opens by default, and per-edition saved pages / last position.
  * Runs first, before the app's module reads storage.
  *  - DEFAULT: the original mushaf opens on every fresh start. The printed edition is only on when he
@@ -803,20 +813,24 @@
       var zr = z.getBoundingClientRect();
       if (!QB_W0) {
         if (zr.height < 120) return;
-        QB_W0 = Math.round(zr.width);
-        QB_H0 = Math.round(zr.height);
+        QB_W0 = 352; QB_H0 = 671;      /* the 360-reference page box, pinned before the app measures it */
         QB_FH = Math.round(fr.getBoundingClientRect().height);
         qbLockH = QB_FH;
       }
       fr.style.setProperty('height', QB_FH + 'px', 'important');
       fr.style.setProperty('bottom', 'auto', 'important');
-      var avail = fr.clientWidth || fr.getBoundingClientRect().width;
-      var sc = avail / QB_W0;
+      var availW = fr.clientWidth || fr.getBoundingClientRect().width;
+      var availH = QB_FH - (z.offsetTop || 0);
+      if (!(availH > 100)) availH = QB_FH;
+      /* one scale, the smaller of the two fits, centred: a wider or shorter phone letterboxes the page instead of
+       * re-laying it out, and the keyboard (which cannot change QB_FH) can only cover it */
+      var sc = Math.min(availW / QB_W0, availH / QB_H0);
       if (!(sc > 0.2 && sc < 4)) sc = 1;
+      var tx = (availW - QB_W0 * sc) / 2, ty = (availH - QB_H0 * sc) / 2;
       z.style.setProperty('width', QB_W0 + 'px', 'important');
       z.style.setProperty('height', QB_H0 + 'px', 'important');
       z.style.setProperty('transform-origin', '0 0', 'important');
-      z.style.setProperty('transform', 'translate3d(0,0,0) scale(' + sc.toFixed(5) + ')', 'important');
+      z.style.setProperty('transform', 'translate(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px) scale(' + sc.toFixed(5) + ')', 'important');
     } catch (e) {}
   }
   function qbPageLock(on) {
