@@ -885,6 +885,8 @@
           qbPageLock(true);
           try { inp.value = ''; } catch (e) {}
         });
+        /* a second tap on a box that already has focus fires no focus event, and he still expects it empty */
+        inp.addEventListener('click', function () { try { inp.value = ''; } catch (e) {} });
         inp.addEventListener('blur', function () {
           qbPageLock(false);
           try {
