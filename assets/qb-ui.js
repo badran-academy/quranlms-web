@@ -2627,3 +2627,76 @@
     setTimeout(tick, 600);
   } catch (e) { try { console.warn('[qb-tafsir-verse]', e); } catch (e2) {} }
 })();
+
+/* qb-trial-sync.js - hands a registration request's trial over to the teacher's trial screen, and nothing else.
+ * The request screen saves «مدرس التجريبية» and «معاد التجريبية» on the request only, while the teacher's
+ * «الحصة التجريبية» screen reads the separate trial_sessions table, so a trial the admin assigned never reached
+ * the teacher. After a save of either field has gone through, this block reads the request back and, when it holds
+ * both a teacher and a time, writes the matching trial_sessions row: one row per request, found again by a marker
+ * line in its notes, so a second save changes that row (teacher, time, name) and never adds another. A row the
+ * teacher has already marked done or cancelled is left alone. Clearing a field deletes nothing.
+ * It only watches; every request goes through exactly as before, and if anything here fails the app is unchanged. */
+(function () {
+  try {
+    if (window.__qbTrialSync) return;
+    window.__qbTrialSync = 1;
+    var orig = window.fetch;
+    var chain = {};
+    function hdr(init, req, name) {
+      try {
+        var h = init && init.headers;
+        if (!h && req && req.headers) h = req.headers;
+        if (!h) return '';
+        if (typeof h.get === 'function') return h.get(name) || '';
+        for (var k in h) if (k.toLowerCase() === name.toLowerCase()) return h[k];
+      } catch (e) {}
+      return '';
+    }
+    function mark(id) { return '\u0645\u0646 \u0637\u0644\u0628 \u0627\u0644\u062a\u0633\u062c\u064a\u0644 #' + String(id).slice(0, 8); }
+    function call(base, method, path, hs, body) {
+      var o = { method: method, headers: { apikey: hs.apikey, Authorization: hs.auth, 'Content-Type': 'application/json', Prefer: 'return=representation' } };
+      if (body) o.body = JSON.stringify(body);
+      return orig.call(window, base + path, o).then(function (r) { return r.ok ? r.json().catch(function () { return []; }) : null; });
+    }
+    function sync(base, id, hs) {
+      return call(base, 'GET', '/rest/v1/registration_requests?id=eq.' + encodeURIComponent(id) + '&select=id,academy_id,full_name,trial_teacher_id,trial_at', hs).then(function (rows) {
+        var r = rows && rows[0];
+        if (!r || !r.trial_teacher_id || !r.trial_at) return;
+        var m = mark(r.id);
+        var find = '/rest/v1/trial_sessions?academy_id=eq.' + encodeURIComponent(r.academy_id) + '&notes=eq.' + encodeURIComponent(m) + '&select=id,status,teacher_id,scheduled_at,student_name';
+        return call(base, 'GET', find, hs).then(function (ex) {
+          if (ex === null) return;
+          var t = new Date(r.trial_at).toISOString();
+          if (ex.length) {
+            var row = ex[0];
+            if (row.status !== 'scheduled') return;
+            if (row.teacher_id === r.trial_teacher_id && new Date(row.scheduled_at).toISOString() === t && row.student_name === r.full_name) return;
+            return call(base, 'PATCH', '/rest/v1/trial_sessions?id=eq.' + encodeURIComponent(row.id), hs, { teacher_id: r.trial_teacher_id, scheduled_at: t, student_name: r.full_name });
+          }
+          return call(base, 'POST', '/rest/v1/trial_sessions', hs, { academy_id: r.academy_id, student_name: r.full_name, teacher_id: r.trial_teacher_id, scheduled_at: t, notes: m, status: 'scheduled' });
+        });
+      });
+    }
+    window.fetch = function (input, init) {
+      var p = orig.apply(this, arguments);
+      try {
+        var url = typeof input === 'string' ? input : (input && input.url) || '';
+        var method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+        if (method !== 'PATCH' || url.indexOf('/rest/v1/registration_requests') < 0) return p;
+        var idm = /[?&]id=eq\.([0-9a-fA-F-]{36})/.exec(url);
+        if (!idm) return p;
+        var body = init && init.body;
+        if (typeof body !== 'string' || (body.indexOf('trial_teacher_id') < 0 && body.indexOf('trial_at') < 0)) return p;
+        var apikey = hdr(init, input, 'apikey'), auth = hdr(init, input, 'authorization');
+        if (!apikey || !auth) return p;
+        var base = url.slice(0, url.indexOf('/rest/v1/'));
+        var id = idm[1], hs = { apikey: apikey, auth: auth };
+        p.then(function (res) {
+          if (!res || !res.ok) return;
+          chain[id] = (chain[id] || Promise.resolve()).then(function () { return sync(base, id, hs); })['catch'](function () {});
+        }, function () {});
+      } catch (e) {}
+      return p;
+    };
+  } catch (e) { try { console.warn('[qb-trial-sync]', e); } catch (e2) {} }
+})();
