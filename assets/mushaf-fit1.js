@@ -128,7 +128,16 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
       }
       if(gl>=0&&gr>gl&&gt>=0&&gb>gt&&(gr-gl)>w*0.5&&(gb-gt)>h*0.5){
         var fw=gr-gl+1,fh=gb-gt+1;
-        if(fw>=w*0.75&&fh>=h*0.75){cache[u]={w:w,h:h,l:gl,t:gt,r:w-1-gr,b:h-1-gb};return cb(cache[u])}
+        if(fw>=w*0.75&&fh>=h*0.75){
+          // v60: ONE identical box for every page. The frame fixes the sides; the box is extended above
+          // the frame far enough to include the page's own header row (surah name / juz) and below it to
+          // include the page-number strip, so ornament pages and ordinary pages are cropped the same and
+          // nothing on the printed page is lost. The hizb ornament sits outside the frame in the side
+          // margin and is painted over with the paper colour in apply().
+          var padT=Math.max(2,Math.round(fh*0.050)),padB=Math.max(2,Math.round(fh*0.046));
+          cache[u]={w:w,h:h,l:gl,t:Math.max(0,gt-padT),r:w-1-gr,b:Math.max(0,h-1-gb-padB)};
+          return cb(cache[u])
+        }
         cache[u]={w:w,h:h,l:0,t:0,r:0,b:0};return cb(cache[u])
       }
       var l=0;while(l<w-1&&colWhite(l))l++;
@@ -178,6 +187,18 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
     var cTop=Math.max(0,tt), cLeft=Math.max(0,tl);
     var cRight=Math.max(0,hw-(tl+m.w*s)), cBot=Math.max(0,hh-(tt+m.h*s));
     host.style.clipPath='inset('+cTop.toFixed(2)+'px '+cRight.toFixed(2)+'px '+cBot.toFixed(2)+'px '+cLeft.toFixed(2)+'px)';
+    // Paint over the outer edge of the frame with the page's paper colour. The hizb ornament is printed
+    // in the side margin and runs right up to the frame, so a hair of it could land inside the crop on a
+    // rounding; a narrow strip of paper colour guarantees it can never be seen, and it covers only the
+    // outermost few pixels of the frame border, never any text.
+    var mw=Math.max(2,Math.round(3.2*s));
+    for(var mi=0;mi<2;mi++){
+      var mk=host.querySelector('[data-qbmask="'+mi+'"]');
+      if(!mk){mk=document.createElement('div');mk.setAttribute('data-qbmask',String(mi));host.appendChild(mk)}
+      mk.style.cssText='position:absolute;z-index:6;pointer-events:none;background:#fff;'+
+        'top:'+tt+'px;height:'+(m.h*s)+'px;width:'+mw+'px;'+
+        (mi===0?('left:'+tl+'px'):('left:'+(tl+m.w*s-mw)+'px'));
+    }
     img.setAttribute('data-qbfit',(img.getAttribute('src')||'')+'@'+hw+'x'+hh);
     return true;
   }
@@ -192,6 +213,9 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
     img.style.objectFit='contain';img.style.maxWidth='';img.style.maxHeight='';
     img.style.width='100%';img.style.height='100%';img.style.left='0';img.style.top='0';
     img.style.right='0';img.style.bottom='0';
+    var mk0=host.querySelector('[data-qbmask="0"]'),mk1=host.querySelector('[data-qbmask="1"]');
+    if(mk0&&mk0.parentNode)mk0.parentNode.removeChild(mk0);
+    if(mk1&&mk1.parentNode)mk1.parentNode.removeChild(mk1);
     img.removeAttribute('data-qbfit');
   }
   function run(){
