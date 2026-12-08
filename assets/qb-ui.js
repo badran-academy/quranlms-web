@@ -167,8 +167,10 @@
     '#qb-pgtop{display:flex;align-items:stretch;order:3 !important;flex:1 1 0 !important;min-width:0 !important;margin:0}',
     '[data-bar="1"][style*="position: absolute"] button[aria-label="القارئ"]{order:5 !important;flex:1 1 0 !important;min-width:0 !important;overflow:hidden;text-overflow:ellipsis}',
     '[data-bar="1"][style*="position: absolute"] button.pri{order:6 !important;flex:1 1 0 !important;min-width:0 !important}',
-    /* ⏹ إنهاء belongs with the playback controls in the lower row, not in the top row */
-    '[data-qb="end"]{order:7 !important;flex:0 0 auto !important;min-width:0 !important}',
+    /* ⏹ إنهاء belongs with the playback controls in the lower row, not in the top row.
+     * The app draws it as the button straight after the play button, so a structural selector places it
+     * in the very first paint. No script moves it, so it can never flash in the top row. */
+    '[data-bar="1"] button.pri + button:not([aria-label]){order:7 !important;flex:0 0 auto !important;min-width:0 !important}',
     '#qb-pgtop input{width:100%;min-width:0;height:38px;text-align:center;font-size:16px;font-weight:800;border:1px solid #c9c9c9;border-radius:8px;background:#fff;color:#1d1d1d;padding:0;box-sizing:border-box}',
     /* 2. the ••• button and its sheet */
     /* 2. the القائمة button (in the top bar) and the drawer */
@@ -855,28 +857,13 @@
     }
   }
 
-  /* ⏹ إنهاء only exists while a recitation is paused. Mark it so the stylesheet can keep it in the
-   * lower row beside استكمال; nothing is added, hidden or renamed. */
-  function patchEndBtn() {
-    try {
-      var bar = document.querySelector('[data-bar="1"]');
-      if (!bar) return;
-      var marks = bar.querySelectorAll('button[data-qb="end"]');
-      for (var i = 0; i < marks.length; i++) marks[i].removeAttribute('data-qb');
-      var bs = bar.querySelectorAll('button');
-      for (var k = 0; k < bs.length; k++) {
-        if ((bs[k].textContent || '').replace(/\s+/g, ' ').trim() === '⏹ إنهاء') bs[k].setAttribute('data-qb', 'end');
-      }
-    } catch (e) {}
-  }
-
   function boot() {
     if (!document.head.contains(style)) document.head.appendChild(style);
     tick();
     setInterval(tick, 700);
     patchVersion();
     setInterval(patchVersion, 1000);
-    setInterval(function () { try { patchShareCards(); patchBanner(); patchEndBtn(); } catch (e) {} }, 1000);
+    setInterval(function () { try { patchShareCards(); patchBanner(); } catch (e) {} }, 1000);
     setTimeout(function () { try { academyPing(window, realFetch || window.fetch, window.localStorage); } catch (e) {} }, 4000);
     window.addEventListener('resize', tick);
     window.addEventListener('orientationchange', tick);
