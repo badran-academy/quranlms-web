@@ -1278,3 +1278,150 @@
   window.__qbDebug = { measureCrop: measureCrop, mcache: mcache, paper: paper, zoom: zoom };
   console.log(TAG, 'loaded');
 })();
+/* qb-signups.js — a new registration request has to be visible to the admin and the supervisor.
+ * A pending request only existed as a number on the dashboard card, so a person could sit waiting
+ * and nobody would notice. This shows a count on the «طلبات التسجيل» item in the menu and raises the
+ * app's own toast once per session when the count is above zero. Read-only: it never changes a request. */
+(function () {
+  try {
+    var SB = 'https://cepwwgtnfefljgwmrwma.supabase.co';
+    var KEY = 'sb_publishable_DMd9EaBCYomsCtVw2Xfv7g_u66hJ01q';
+    var TAG = '[qb-signups]';
+    var NAV_TEXT = 'طلبات التسجيل';
+    var st = { count: -1, allowed: null, toasted: false, busy: false, timer: null };
+
+    function readSession() {
+      try {
+        var raw = localStorage.getItem('sb-cepwwgtnfefljgwmrwma-auth-token');
+        if (!raw) return null;
+        var s = JSON.parse(raw);
+        return s && s.access_token ? s : null;
+      } catch (e) { return null; }
+    }
+    function readMe() {
+      try {
+        var m = JSON.parse(localStorage.getItem('lastme') || '{}');
+        return m && m.me ? m.me : null;
+      } catch (e) { return null; }
+    }
+    function headers(s) {
+      return { apikey: KEY, Authorization: 'Bearer ' + s.access_token };
+    }
+    function api(s, path) {
+      return fetch(SB + '/rest/v1/' + path, { headers: headers(s) }).then(function (r) {
+        if (!r.ok) throw new Error('http ' + r.status);
+        return r.json();
+      });
+    }
+
+    function roleAllowed(s, me) {
+      if (st.allowed !== null) return Promise.resolve(st.allowed);
+      var mid = me && me.active_membership_id;
+      if (!mid) { st.allowed = false; return Promise.resolve(false); }
+      return api(s, 'memberships?select=role&id=eq.' + encodeURIComponent(mid)).then(function (rows) {
+        var role = rows && rows[0] ? rows[0].role : null;
+        st.allowed = role === 'admin' || role === 'supervisor';
+        return st.allowed;
+      }).catch(function () { return false; });
+    }
+
+    function countNew(s) {
+      var h = headers(s);
+      h.Prefer = 'count=exact';
+      h.Range = '0-0';
+      return fetch(SB + '/rest/v1/registration_requests?select=id&status=eq.new', { headers: h }).then(function (r) {
+        var cr = r.headers.get('content-range') || '';
+        var n = parseInt(cr.split('/')[1], 10);
+        if (isNaN(n)) {
+          return r.json().then(function (rows) { return Array.isArray(rows) ? rows.length : 0; });
+        }
+        return n;
+      });
+    }
+
+    function navButton() {
+      var all = document.querySelectorAll('button');
+      for (var i = 0; i < all.length; i++) {
+        var t = (all[i].textContent || '');
+        if (t.indexOf(NAV_TEXT) >= 0 && all[i].closest('.card') === null) return all[i];
+      }
+      return null;
+    }
+
+    function styleBadge(el) {
+      el.setAttribute('aria-hidden', 'true');
+      el.style.cssText = 'display:inline-block;min-width:18px;height:18px;line-height:18px;padding:0 5px;' +
+        'margin-inline-start:6px;border-radius:9px;background:#b91c1c;color:#fff;font-size:12px;' +
+        'font-weight:700;text-align:center;vertical-align:middle';
+    }
+
+    function paint() {
+      var btn = navButton();
+      if (!btn) return;
+      var have = btn.querySelector('.qb-signup-count');
+      if (!st.allowed || st.count <= 0) {
+        if (have && have.parentNode) have.parentNode.removeChild(have);
+        btn.removeAttribute('data-qb-signups');
+        return;
+      }
+      if (!have) {
+        have = document.createElement('span');
+        have.className = 'qb-signup-count';
+        styleBadge(have);
+        btn.appendChild(have);
+      }
+      var label = st.count > 9 ? '9+' : String(st.count);
+      if (have.textContent !== label) have.textContent = label;
+      btn.setAttribute('data-qb-signups', String(st.count));
+      btn.setAttribute('title', st.count === 1 ? 'فيه طلب تسجيل جديد مستني' : 'فيه ' + st.count + ' طلبات تسجيل مستنية');
+    }
+
+    function toast() {
+      if (st.toasted || !st.allowed || st.count <= 0) return;
+      st.toasted = true;
+      var text = st.count === 1 ? 'فيه طلب تسجيل جديد مستني في «طلبات التسجيل»'
+        : 'فيه ' + st.count + ' طلبات تسجيل جديدة مستنية في «طلبات التسجيل»';
+      try {
+        window.dispatchEvent(new CustomEvent('app-toast', { detail: { text: text } }));
+      } catch (e) {}
+    }
+
+    function refresh() {
+      if (st.busy) return;
+      var s = readSession();
+      if (!s) { st.allowed = null; st.count = 0; paint(); return; }
+      var me = readMe();
+      st.busy = true;
+      roleAllowed(s, me).then(function (ok) {
+        if (!ok) { st.count = 0; paint(); return null; }
+        return countNew(s).then(function (n) {
+          st.count = n;
+          paint();
+          toast();
+        });
+      }).catch(function (e) {
+        try { console.warn(TAG, e && e.message); } catch (e2) {}
+      }).then(function () { st.busy = false; });
+    }
+
+    function boot() {
+      var n = 0;
+      var iv = setInterval(function () {
+        n++;
+        paint();
+        if (n > 40) clearInterval(iv);
+      }, 500);
+      setTimeout(refresh, 2500);
+      if (!st.timer) st.timer = setInterval(refresh, 60000);
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') refresh();
+      });
+      window.__qbSignups = { refresh: refresh, state: st };
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
+  } catch (e) {
+    try { console.warn('[qb-signups]', e); } catch (e2) {}
+  }
+})();
