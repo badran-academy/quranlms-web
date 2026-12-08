@@ -1213,11 +1213,55 @@
       }
     } catch (e) {}
   }
+  /* ---------- chat screen: the page never moves ----------
+   * Shaimaa's report: on the chat screen the message box drops to the bottom and the page slides up and
+   * down with the keyboard. The cause is the same one as the mushaf page: the card is sized from 100vh,
+   * which does not shrink when the keyboard opens, so the composer ends up below the visible area and the
+   * browser scrolls the whole page to reach it. Fix: the card is pinned to the VISUAL viewport height on
+   * every change, the message list is the only thing that scrolls, and the composer is pinned inside the
+   * card. Page scrolling is off while the chat is on screen and comes back the moment it is not. */
+  var QB_CHAT_TOP = 0;
+  function qbChatFreeze(forceVh) {
+    try {
+      var card = document.querySelector('.card.chat');
+      if (!card) {
+        if (document.body.classList.contains('qb-chat')) {
+          document.body.classList.remove('qb-chat');
+          document.documentElement.classList.remove('qb-chat');
+        }
+        QB_CHAT_TOP = 0;
+        return;
+      }
+      document.body.classList.add('qb-chat');
+      document.documentElement.classList.add('qb-chat');
+      var r = card.getBoundingClientRect();
+      if (!QB_CHAT_TOP || r.top < QB_CHAT_TOP - 1) QB_CHAT_TOP = Math.max(0, Math.round(r.top));
+      var vh = forceVh || (window.visualViewport && window.visualViewport.height) || window.innerHeight || 0;
+      var h = Math.round(vh - QB_CHAT_TOP - 4);
+      if (!(h > 160)) h = Math.round(vh - QB_CHAT_TOP);
+      card.style.setProperty('height', h + 'px', 'important');
+      card.style.setProperty('max-height', h + 'px', 'important');
+      card.style.setProperty('display', 'flex', 'important');
+      card.style.setProperty('flex-direction', 'column', 'important');
+      card.style.setProperty('overflow', 'hidden', 'important');
+      var b = card.querySelector('.cbody'), c = card.querySelector('.composer');
+      if (b) { b.style.setProperty('flex', '1 1 auto', 'important'); b.style.setProperty('min-height', '0', 'important'); b.style.setProperty('overflow-y', 'auto', 'important'); }
+      if (c) { c.style.setProperty('flex', '0 0 auto', 'important'); }
+    } catch (e) {}
+  }
+  var qbChatCss = document.createElement('style');
+  qbChatCss.textContent = 'html.qb-chat,html.qb-chat body{overflow:hidden !important;height:100% !important;overscroll-behavior:none}' +
+    'html.qb-chat .card.chat{position:relative}html.qb-chat .card.chat .cbody{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}';
+  try { document.head.appendChild(qbChatCss); } catch (e) {}
   function boot() {
     if (!document.head.contains(style)) document.head.appendChild(style);
     tick();
     setInterval(tick, 700);
     setInterval(qbAcademyPolish, 700);
+    setInterval(qbChatFreeze, 700);
+    try {
+      if (window.visualViewport) { window.visualViewport.addEventListener('resize', function () { qbChatFreeze() }); window.visualViewport.addEventListener('scroll', function () { qbChatFreeze() }); }
+    } catch (e) {}
     patchVersion();
     setInterval(patchVersion, 1000);
     setInterval(function () { try { patchShareCards(); patchBanner(); patchPlayHint(); } catch (e) {} }, 1000);
@@ -1228,6 +1272,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
   window.__qbRelease = REL;
+  window.__qbChat = { freeze: qbChatFreeze };
   window.__qbTest = { rewriteVisit: rewriteVisit, academyPing: academyPing, isAcademyShell: isAcademyShell, bridgeVersion: bridgeVersion };
   window.__qbDebug = { measureCrop: measureCrop, mcache: mcache, paper: paper, zoom: zoom };
   console.log(TAG, 'loaded');
