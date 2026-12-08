@@ -119,6 +119,26 @@
       try {
         var u = typeof input === 'string' ? input : (input && input.url) || '';
         var m = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+        /* The reciter's per-ayah URL list is the same answer every time for a given reciter and surah, and the
+         * app throws it away on every reload. Keep it on the device (30 days) and answer from there at once, so a
+         * second play needs no network at all, and a weak signal costs nothing. The network copy is still fetched
+         * in the background to refresh it, and the downloaded audio on the device is still used before this. */
+        if (m === 'POST' && u.indexOf('/functions/v1/qf') >= 0 && init && typeof init.body === 'string') {
+          var qb = null;
+          try { qb = JSON.parse(init.body); } catch (e) {}
+          if (qb && (qb.op === 'audio' || qb.op === 'vaudio') && qb.reciter && qb.chapter) {
+            var qk = 'qb_au:' + qb.op + ':' + qb.reciter + ':' + qb.chapter, qc = null;
+            try { qc = JSON.parse(window.localStorage.getItem(qk) || 'null'); } catch (e) {}
+            if (qc && qc.b && Date.now() - (qc.t || 0) < 2592e6) {
+              try { realFetch(input, init).then(function (r) { return r.text(); }).then(function (t) { try { window.localStorage.setItem(qk, JSON.stringify({ t: Date.now(), b: t })); } catch (e) {} }).catch(function () {}); } catch (e) {}
+              return Promise.resolve(new Response(qc.b, { status: 200, headers: { 'Content-Type': 'application/json' } }));
+            }
+            return realFetch(input, init).then(function (r) {
+              if (r && r.ok) { try { r.clone().text().then(function (t) { try { window.localStorage.setItem(qk, JSON.stringify({ t: Date.now(), b: t })); } catch (e) {} }).catch(function () {}); } catch (e) {} }
+              return r;
+            });
+          }
+        }
         if (m === 'POST' && u.indexOf('app_install_visits') >= 0 && init && typeof init.body === 'string') {
           if (AUTOMATED) return Promise.resolve(new Response(null, { status: 204 }));
           var nb = rewriteVisit(init.body, window);
