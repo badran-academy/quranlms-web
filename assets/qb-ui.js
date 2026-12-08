@@ -790,6 +790,22 @@
       }
     });
   }
+  var qbLockH = 0;
+  function qbPageLock(on) {
+    try {
+      var fr = document.querySelector('[data-frame="1"]');
+      if (!fr) return;
+      if (on) {
+        qbLockH = Math.round(fr.getBoundingClientRect().height);
+        fr.style.setProperty('height', qbLockH + 'px', 'important');
+        fr.style.setProperty('bottom', 'auto', 'important');
+      } else {
+        qbLockH = 0;
+        fr.style.removeProperty('height');
+        fr.style.removeProperty('bottom');
+      }
+    } catch (e) {}
+  }
   function syncFoot() {
     var d = document.getElementById('qb-pfoot');
     if (!d) return;
@@ -803,8 +819,14 @@
     try {
       var fr = document.querySelector('[data-frame="1"]');
       if (fr) {
-        if (on) fr.style.setProperty('bottom', '66px', 'important');
-        else fr.style.removeProperty('bottom');
+        if (qbLockH > 0) {
+          fr.style.setProperty('height', qbLockH + 'px', 'important');
+          fr.style.setProperty('bottom', 'auto', 'important');
+        } else {
+          fr.style.removeProperty('height');
+          if (on) fr.style.setProperty('bottom', '66px', 'important');
+          else fr.style.removeProperty('bottom');
+        }
       }
     } catch (e6) {}
     var p = curPage();
@@ -854,6 +876,25 @@
       };
       inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); fire(); } });
       inp.addEventListener('change', fire);
+      /* «عايز الارقام لما أحب اكتب فيها رقم الصفحة تبقى فاضية»: the box empties when he taps it, and the current
+       * page comes back if he leaves without typing. The keyboard must not re-fit the page either, so the page
+       * geometry is pinned while the box has focus. */
+      if (!inp.__qbFocus) {
+        inp.__qbFocus = 1;
+        inp.addEventListener('focus', function () {
+          qbPageLock(true);
+          try { inp.value = ''; } catch (e) {}
+        });
+        inp.addEventListener('blur', function () {
+          qbPageLock(false);
+          try {
+            if (!String(inp.value).replace(/[^\d]/g, '')) {
+              var p2 = curPage();
+              if (!isNaN(p2)) inp.value = String(p2);
+            }
+          } catch (e) {}
+        });
+      }
     }
     if (box) {
       var f = box.querySelector('input');
