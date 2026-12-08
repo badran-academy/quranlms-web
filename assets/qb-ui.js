@@ -877,13 +877,51 @@
     }
   }
 
+  /* ---------- a hanging network must never look like a dead button ----------
+   * After a tap on play, if nothing has started within 6 seconds, say so in one short line under the bar.
+   * The line goes away the moment playback starts or the attempt is abandoned. Nothing else is touched. */
+  var qbPlayAt = 0;
+  function patchPlayHint() {
+    try {
+      var bar = document.querySelector('[data-bar="1"]');
+      if (!bar) return;
+      var bs = bar.querySelectorAll('button'), playBtn = null;
+      for (var i = 0; i < bs.length; i++) {
+        var t = (bs[i].textContent || '').replace(/\s+/g, ' ').trim();
+        if (t === '▶ استماع' || t === '▶ استكمال' || t === '⏸ إيقاف مؤقت') { playBtn = bs[i]; break; }
+      }
+      if (!playBtn) return;
+      var label = (playBtn.textContent || '').replace(/\s+/g, ' ').trim();
+      var hint = document.getElementById('qb-playhint');
+      var waiting = qbPlayAt && label !== '⏸ إيقاف مؤقت' && Date.now() - qbPlayAt > 6000 && Date.now() - qbPlayAt < 40000;
+      if (waiting) {
+        if (!hint) {
+          hint = document.createElement('div');
+          hint.id = 'qb-playhint';
+          hint.textContent = 'بيتصل بالنت… استنى شوية';
+          hint.setAttribute('style', 'position:fixed;left:50%;transform:translateX(-50%);top:104px;z-index:61;background:#14532d;color:#fff;border-radius:999px;padding:6px 14px;font-size:13px;font-family:inherit;box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none');
+          document.body.appendChild(hint);
+        }
+      } else if (hint) { hint.remove(); }
+    } catch (e) {}
+  }
+  try {
+    document.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target.closest('[data-bar="1"] button') : null;
+      if (!t) return;
+      var s2 = (t.textContent || '').replace(/\s+/g, ' ').trim();
+      if (s2 === '▶ استماع' || s2 === '▶ استكمال') qbPlayAt = Date.now();
+      else qbPlayAt = 0;
+    }, true);
+  } catch (e) {}
+
   function boot() {
     if (!document.head.contains(style)) document.head.appendChild(style);
     tick();
     setInterval(tick, 700);
     patchVersion();
     setInterval(patchVersion, 1000);
-    setInterval(function () { try { patchShareCards(); patchBanner(); } catch (e) {} }, 1000);
+    setInterval(function () { try { patchShareCards(); patchBanner(); patchPlayHint(); } catch (e) {} }, 1000);
     setTimeout(function () { try { academyPing(window, realFetch || window.fetch, window.localStorage); } catch (e) {} }, 4000);
     window.addEventListener('resize', tick);
     window.addEventListener('orientationchange', tick);
