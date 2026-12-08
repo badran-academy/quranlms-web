@@ -220,6 +220,16 @@
      * in the very first paint. No script moves it, so it can never flash in the top row. */
     '[data-bar="1"] button.pri + button:not([aria-label]){order:7 !important;flex:0 0 auto !important;min-width:0 !important}',
     '#qb-pgtop input{width:100%;min-width:0;height:38px;text-align:center;font-size:16px;font-weight:800;border:1px solid #c9c9c9;border-radius:8px;background:#fff;color:#1d1d1d;padding:0;box-sizing:border-box}',
+    /* the page-turn footer, copied from the tafsir sheet's own footer: same cream ground, same 1px beige rule,
+     * same 44px white pills with a thin beige border, chevron outside the word */
+    '#qb-pfoot{position:fixed;left:0;right:0;bottom:0;z-index:55;display:none;align-items:center;gap:6px;padding:8px 8px 10px;background:#fffdf5;border-top:1px solid #e2d6b0;direction:rtl;font-family:inherit}',
+    '#qb-pfoot[data-on="1"]{display:flex}',
+    '#qb-pfoot button{flex:1 1 0;height:44px;min-height:44px;font-size:15px;border-radius:8px;background:#fff;border:1px solid #cbbf9f;color:#1f2937;font-family:inherit;font-weight:400;line-height:1.1}',
+    '#qb-pfoot button:disabled{opacity:.4}',
+    '#qb-pfoot .qb-pf-num{min-width:92px;text-align:center;font-size:14px;font-weight:700;color:#15803d}',
+    'html[data-night="1"] #qb-pfoot{background:#1f1f1f;border-top-color:#3a3a3a}',
+    'html[data-night="1"] #qb-pfoot button{background:#2b2b2b;border-color:#4a4a4a;color:#ececec}',
+    'html[data-night="1"] #qb-pfoot .qb-pf-num{color:#4ade80}',
     /* 2. the ••• button and its sheet */
     /* 2. the القائمة button (in the top bar) and the drawer */
     '#qb-menubtn{flex:0 0 auto;height:36px;padding:0 10px;border-radius:9px;border:1px solid rgba(107,78,18,.3);background:#15803d;color:#fff;font-weight:800;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:5px}',
@@ -746,6 +756,46 @@
     i.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
     i.blur();
   }
+  /* ---------- page-turn footer (Main, from his screenshot of the tafsir sheet) ----------
+   * «‹ السابقة» and «التالية ›» with «صفحة N» between them, on the tafsir sheet's own cream footer. It is tied to
+   * the top bar: one tap hides the bar and the footer together, so nothing is ever left sitting on the page text,
+   * and it only appears while the mushaf page itself is on screen. */
+  var PF_LAST = 604;
+  function buildFoot() {
+    if (document.getElementById('qb-pfoot')) return;
+    var d = document.createElement('div');
+    d.id = 'qb-pfoot';
+    d.setAttribute('data-on', '0');
+    d.innerHTML = '<button type="button" data-pf="prev">\u2039 السابقة</button>' +
+      '<span class="qb-pf-num" id="qb-pf-num">صفحة</span>' +
+      '<button type="button" data-pf="next">التالية \u203a</button>';
+    document.body.appendChild(d);
+    d.addEventListener('click', function (e) {
+      var b2 = e.target && e.target.closest ? e.target.closest('button[data-pf]') : null;
+      if (!b2 || b2.disabled) return;
+      var p = curPage();
+      if (isNaN(p)) return;
+      var n = b2.getAttribute('data-pf') === 'prev' ? p - 1 : p + 1;
+      if (n < 1 || n > PF_LAST) return;
+      goPage(n);
+    });
+  }
+  function syncFoot() {
+    var d = document.getElementById('qb-pfoot');
+    if (!d) return;
+    var tb = topBar();
+    var pg = paper();
+    var barShown = !!(tb && tb.getBoundingClientRect().height > 10);
+    var pageShown = !!(pg && pg.getBoundingClientRect().height > 100);
+    var on = barShown && pageShown && narrow() && !footBack();
+    d.setAttribute('data-on', on ? '1' : '0');
+    var p = curPage();
+    var num = d.querySelector('#qb-pf-num');
+    if (num) num.textContent = 'صفحة ' + (isNaN(p) ? '' : p.toLocaleString('ar-EG'));
+    var pv = d.querySelector('[data-pf="prev"]'), nx = d.querySelector('[data-pf="next"]');
+    if (pv) pv.disabled = !(p > 1);
+    if (nx) nx.disabled = !(p < PF_LAST);
+  }
   function ensureTop() {
     var h = host();
     if (!h || !narrow()) return;
@@ -816,10 +866,17 @@
     var h = host();
     if (!h) return;
     bind();
-    if (!narrow()) { clearDrag(); return; }
+    if (!narrow()) {
+      clearDrag();
+      var pf0 = document.getElementById('qb-pfoot');
+      if (pf0) pf0.setAttribute('data-on', '0');
+      return;
+    }
     buildSheet();
     syncSheet();
     ensureTop();
+    buildFoot();
+    syncFoot();
     prefetch();
   }
 
