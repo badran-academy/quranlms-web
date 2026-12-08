@@ -706,6 +706,7 @@
       z.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, view: window }));
     });
   }
+  var MAXP = 604;   /* last printed page */
   function goPage(n) {
     if (isNaN(n) || n < 1) return;
     var i = pageInput();
@@ -747,7 +748,14 @@
       box.innerHTML = '<input inputmode="numeric" pattern="[0-9]*" placeholder="صفحة" aria-label="بحث برقم الصفحة">';
       ay.parentNode.insertBefore(box, ay.nextSibling);
       var inp = box.querySelector('input');
-      var fire = function () { goPage(parseInt(String(inp.value).replace(/[^\d]/g, ''), 10)); };
+      var fire = function () {
+        var raw = String(inp.value).replace(/[^\d]/g, '');
+        var n = parseInt(raw, 10);
+        if (isNaN(n)) return;
+        /* an out-of-range page is clamped to the last printed page instead of silently doing nothing */
+        if (n > MAXP) { qbNote('آخر صفحة ' + MAXP, 3000); goPage(MAXP); return; }
+        goPage(n);
+      };
       inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); fire(); } });
       inp.addEventListener('change', fire);
     }
@@ -881,13 +889,31 @@
    * Nothing may be drawn over the page text, so the notice lives inside the bar: while a tap on play has
    * produced nothing for 6 seconds, the reciter box reads «بيتصل بالنت…» instead of the reciter name, and the
    * name comes back the moment sound starts. No timer aborts the request, so a slow network can still succeed. */
-  var qbPlayAt = 0, qbRecName = null;
+  var qbPlayAt = 0, qbRecName = null, qbNoteUntil = 0, qbNotePrev = null;
+  /* a short message in the same bar slot the waiting notice uses, so nothing is ever drawn over the page text */
+  function qbNote(text, ms) {
+    try {
+      var rec = document.querySelector('[data-bar="1"] button[aria-label="القارئ"]');
+      if (!rec) return;
+      if (qbNotePrev === null) qbNotePrev = (rec.textContent || '').replace(/\s+/g, ' ').trim();
+      rec.textContent = text;
+      qbNoteUntil = Date.now() + (ms || 3000);
+      setTimeout(function () {
+        try {
+          var r2 = document.querySelector('[data-bar="1"] button[aria-label="القارئ"]');
+          if (r2 && qbNotePrev !== null && (r2.textContent || '').replace(/\s+/g, ' ').trim() === text) r2.textContent = qbNotePrev;
+        } catch (e) {}
+        qbNotePrev = null; qbNoteUntil = 0;
+      }, ms || 3000);
+    } catch (e) {}
+  }
   function qbPlaying() {
     var bs = document.querySelectorAll('[data-bar="1"] button');
     for (var i = 0; i < bs.length; i++) if ((bs[i].textContent || '').indexOf('إيقاف مؤقت') >= 0) return true;
     return false;
   }
   function patchPlayHint() {
+    if (qbNoteUntil && Date.now() < qbNoteUntil) return;
     try {
       var rec = document.querySelector('[data-bar="1"] button[aria-label="القارئ"]');
       if (!rec) return;
