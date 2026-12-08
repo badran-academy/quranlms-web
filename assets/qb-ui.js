@@ -775,9 +775,19 @@
       if (!b2 || b2.disabled) return;
       var p = curPage();
       if (isNaN(p)) return;
-      var n = b2.getAttribute('data-pf') === 'prev' ? p - 1 : p + 1;
-      if (n < 1 || n > PF_LAST) return;
-      goPage(n);
+      var dir = b2.getAttribute('data-pf') === 'prev' ? -1 : 1;
+      /* turn with the app's own buttons when they are there: goPage() drives the bar's page box, and the bar is
+       * hidden most of the time while he reads */
+      var lbl = dir < 0 ? 'السابقة' : 'التالية';
+      var bs = document.querySelectorAll('[data-bar="1"] button'), done = false;
+      for (var i = 0; i < bs.length; i++) {
+        if ((bs[i].textContent || '').replace(/\s+/g, ' ').trim() === lbl) { bs[i].click(); done = true; break; }
+      }
+      if (!done) {
+        var n = p + dir;
+        if (n < 1 || n > PF_LAST) return;
+        goPage(n);
+      }
     });
   }
   function syncFoot() {
