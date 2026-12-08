@@ -848,11 +848,7 @@
       if (bv) {
         d.textContent = 'عندك ' + bv.version + '، المتاح ' + m[1] + '. دوس تحميل النسخة الجديدة.';
       } else {
-        d.textContent = 'مقدرتش أعرف نسخة تطبيقك الحالية. آخر نسخة منشورة للمصحف: ' + m[1] + '.';
-        var btns = d.parentElement ? d.parentElement.querySelectorAll('button') : [];
-        for (var k = 0; k < btns.length; k++) if ((btns[k].textContent || '').indexOf('تحميل النسخة الجديدة') >= 0) btns[k].parentElement.style.display = 'none';
-        var sib = d.parentElement && d.parentElement.parentElement ? d.parentElement.parentElement.querySelectorAll('button') : [];
-        for (var q = 0; q < sib.length; q++) if ((sib[q].textContent || '').indexOf('تحميل النسخة الجديدة') >= 0) sib[q].parentElement.style.display = 'none';
+        d.textContent = 'مقدرتش أعرف نسخة تطبيقك الحالية. آخر نسخة منشورة للمصحف: ' + m[1] + '. لو عايز تنزّلها، دوس تحميل النسخة الجديدة.';
       }
     }
   }
