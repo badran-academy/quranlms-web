@@ -13,7 +13,12 @@
  */
 (function () {
   var TAG = '[qb-ui]';
-  var DRAG_ON = true;      // finger-following paging
+  /* Finger-following paging is OFF while it is not smooth enough for the phone: he reported the same
+   * shake three times, so the app's own swipe pages again for now. The whole drag path stays in this file
+   * (buildStage, placeNb, slideTo, finish and the touch takeover below) and comes back by flipping this
+   * one flag once the feel is right. With it off every handler returns before it touches the event, so the
+   * app receives the untouched gesture: no preventDefault, no stopImmediatePropagation, no window. */
+  var DRAG_ON = false;     // finger-following paging
   var DRAG_START = 8;      // px before a press becomes a horizontal drag
   var COMPLETE_AT = 0.35;  // fraction of the width that completes the turn
   var ANIM_MS = 180;
