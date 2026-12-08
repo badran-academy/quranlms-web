@@ -98,6 +98,39 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
       function white(x,y){var i=(y*w+x)*4;return d[i]>238&&d[i+1]>238&&d[i+2]>238}
       function colWhite(x){for(var y=0;y<h;y+=4){if(!white(x,y))return false}return true}
       function rowWhite(y){for(var x=0;x<w;x+=4){if(!white(x,y))return false}return true}
+      // Prefer the page's own printed frame (the green border) over the ink box: margin ornaments such
+      // as the hizb markers sit outside the frame, so an ink-based crop made those pages smaller and
+      // shifted them. The frame is the same physical size on every page, so cropping to it makes every
+      // page render at the same size and position. Falls back to the ink box when no frame is found.
+      function isG(x,y){var i=(y*w+x)*4;return d[i+1]>d[i]+8&&d[i+1]>d[i+2]+8&&d[i+1]>90&&d[i+1]<250}
+      function colFrac(x){var n=0,t=0;for(var y=Math.round(h*0.12);y<h*0.88;y+=2){t++;if(isG(x,y))n++}return n/t}
+      function rowFrac(y){var n=0,t=0;for(var x=Math.round(w*0.12);x<w*0.88;x+=2){t++;if(isG(x,y))n++}return n/t}
+      var gl=-1,gr=-1,gt=-1,gb=-1,x2,y2;
+      for(x2=0;x2<w;x2++){if(colFrac(x2)>0.5){gl=x2;break}}
+      for(x2=w-1;x2>=0;x2--){if(colFrac(x2)>0.5){gr=x2;break}}
+      // Top and bottom of the frame must sit on the frame's own vertical lines. A plain row scan
+      // catches the decorative rule under the page's header row (surah name, juz name), which is
+      // above the frame, and that pulled the header into the crop.
+      // The frame's vertical border runs the full height of the frame; the page header band above it
+      // has a much shorter vertical edge. Take the longest green run in the border column as the frame.
+      if(gl>=0&&gr>gl){
+        var runS=-1,runE=-1,bS=-1,bE=-1,kk,ahead;
+        for(y2=0;y2<h;y2++){
+          if(isG(gl,y2)||isG(gl+1,y2)){if(runS<0)runS=y2;runE=y2;}
+          else if(runS>=0){
+            ahead=false;
+            for(kk=1;kk<=3&&y2+kk<h;kk++){if(isG(gl,y2+kk)||isG(gl+1,y2+kk)){ahead=true;break}}
+            if(!ahead){if((runE-runS)>(bE-bS)){bS=runS;bE=runE}runS=-1;runE=-1;}
+          }
+        }
+        if(runS>=0&&(runE-runS)>(bE-bS)){bS=runS;bE=runE}
+        if(bS>=0&&bE>bS){gt=bS;gb=bE}
+      }
+      if(gl>=0&&gr>gl&&gt>=0&&gb>gt&&(gr-gl)>w*0.5&&(gb-gt)>h*0.5){
+        var fw=gr-gl+1,fh=gb-gt+1;
+        if(fw>=w*0.75&&fh>=h*0.75){cache[u]={w:w,h:h,l:gl,t:gt,r:w-1-gr,b:h-1-gb};return cb(cache[u])}
+        cache[u]={w:w,h:h,l:0,t:0,r:0,b:0};return cb(cache[u])
+      }
       var l=0;while(l<w-1&&colWhite(l))l++;
       var r=w-1;while(r>0&&colWhite(r))r--;
       var t=0;while(t<h-1&&rowWhite(t))t++;
@@ -137,19 +170,19 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
     // The fitted image no longer covers the whole host, so the glyph layer underneath would show
     // through in the margins. Hide every other child while the crop is active; reset() restores them.
     host.style.background='#fff';
-    for(var ci=0;ci<host.children.length;ci++){
-      var ch=host.children[ci];
-      if(ch===img)continue;
-      if(ch.getAttribute&&ch.getAttribute('data-qbfit-hid')!=='1'){
-        ch.setAttribute('data-qbfit-hid','1');
-        ch.style.setProperty('visibility','hidden','important');
-      }
-    }
+    // Clip the whole host to the image rectangle. The page's own header row (surah name, juz name)
+    // sits above the decorative frame in the source, and whatever draws it lands above the cropped
+    // paper image; clipping the host to the image box cuts it without hiding anything else, and the
+    // app already shows the surah and juz in its own header bar.
+    var tl=((hw-vw*s)/2-m.l*s), tt=((hh-vh*s)/2-m.t*s);
+    var cTop=Math.max(0,tt), cLeft=Math.max(0,tl);
+    var cRight=Math.max(0,hw-(tl+m.w*s)), cBot=Math.max(0,hh-(tt+m.h*s));
+    host.style.clipPath='inset('+cTop.toFixed(2)+'px '+cRight.toFixed(2)+'px '+cBot.toFixed(2)+'px '+cLeft.toFixed(2)+'px)';
     img.setAttribute('data-qbfit',(img.getAttribute('src')||'')+'@'+hw+'x'+hh);
     return true;
   }
   function reset(host,img){
-    host.style.overflow='';host.style.background='';
+    host.style.overflow='';host.style.background='';host.style.clipPath='';
     for(var ci=0;ci<host.children.length;ci++){
       var ch=host.children[ci];
       if(ch!==img&&ch.getAttribute&&ch.getAttribute('data-qbfit-hid')==='1'){
@@ -168,7 +201,17 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
       if(!img)continue;
       if(!narrow()){ if(img.hasAttribute('data-qbfit'))reset(host,img); continue; }
       var tag=(img.getAttribute('src')||'')+'@'+host.clientWidth+'x'+host.clientHeight;
-      if(img.getAttribute('data-qbfit')===tag)continue;
+      if(img.getAttribute('data-qbfit')===tag){
+        // React recreates the page's text layer on every render, so the hide has to be re-asserted
+        // each tick or the neighbouring text shows again above the paper image.
+        if(host.style.overflow==='hidden'){
+          for(var ci2=0;ci2<host.children.length;ci2++){
+            var ch2=host.children[ci2];
+            if(ch2!==img)ch2.style.setProperty('visibility','hidden','important');
+          }
+        }
+        continue;
+      }
       (function(host,img){
         measure(img,function(m){
           if(!m){return}
