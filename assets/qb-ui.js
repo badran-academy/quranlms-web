@@ -13,7 +13,7 @@
  */
 (function () {
   var TAG = '[qb-ui]';
-  var DRAG_ON = false;     // finger-following paging: staged, switched on once the neighbour preview is exact
+  var DRAG_ON = true;      // finger-following paging
   var DRAG_START = 8;      // px before a press becomes a horizontal drag
   var COMPLETE_AT = 0.35;  // fraction of the width that completes the turn
   var ANIM_MS = 180;
@@ -177,6 +177,7 @@
     var cur = stageImg(p, r, p.getAttribute('src'), 0);
     var nb = stageImg(p, r, dir > 0 ? drag.m.srcNext : drag.m.srcPrev, dir > 0 ? -r.w : r.w);
     placeNb(nb, dir);
+    placeCur(cur, p);
     st.appendChild(nb);
     st.appendChild(cur);
     // carry the fit's paper-coloured side masks across, so a hair of the margin ornament stays hidden
@@ -192,16 +193,79 @@
     document.body.appendChild(st);
     return { el: st, cur: cur, nb: nb, rect: r };
   }
+  /* Crop box for any page image, computed the same way the fit does it (green frame plus the pads that
+   * keep the page's header row and page-number strip). The neighbour needs its own box: the printed frame
+   * sits at a different offset inside the scan on some pages, and cropping with the wrong box slides that
+   * page's margin ornament into the drag window. */
+  var mcache = {};
+  function measureCrop(src, cb) {
+    if (!src) return cb(null);
+    if (mcache[src]) return cb(mcache[src]);
+    var im = new Image();
+    im.onload = function () {
+      try {
+        var k = Math.min(1, 320 / im.naturalWidth);
+        var w = Math.max(80, Math.round(im.naturalWidth * k)), h = Math.max(80, Math.round(im.naturalHeight * k));
+        var c = document.createElement('canvas'); c.width = w; c.height = h;
+        var ctx = c.getContext('2d'); ctx.drawImage(im, 0, 0, w, h);
+        var d = ctx.getImageData(0, 0, w, h).data;
+        function isG(x, y) { var i = (y * w + x) * 4; return d[i + 1] > d[i] + 8 && d[i + 1] > d[i + 2] + 8 && d[i + 1] > 90 && d[i + 1] < 250; }
+        function colFrac(x) { var n = 0, t = 0; for (var y = Math.round(h * 0.12); y < h * 0.88; y += 2) { t++; if (isG(x, y)) n++; } return n / t; }
+        var gl = -1, gr = -1, x;
+        for (x = 0; x < w; x++) if (colFrac(x) > 0.5) { gl = x; break; }
+        for (x = w - 1; x >= 0; x--) if (colFrac(x) > 0.5) { gr = x; break; }
+        if (gl < 0 || gr <= gl) { mcache[src] = null; return cb(null); }
+        var runS = -1, runE = -1, bS = -1, bE = -1, y, kk, ahead;
+        for (y = 0; y < h; y++) {
+          if (isG(gl, y) || isG(gl + 1, y)) { if (runS < 0) runS = y; runE = y; }
+          else if (runS >= 0) {
+            ahead = false;
+            for (kk = 1; kk <= 3 && y + kk < h; kk++) if (isG(gl, y + kk) || isG(gl + 1, y + kk)) { ahead = true; break; }
+            if (!ahead) { if ((runE - runS) > (bE - bS)) { bS = runS; bE = runE; } runS = -1; runE = -1; }
+          }
+        }
+        if (runS >= 0 && (runE - runS) > (bE - bS)) { bS = runS; bE = runE; }
+        if (bS < 0 || bE <= bS) { mcache[src] = null; return cb(null); }
+        var fh = bE - bS + 1, fw = gr - gl + 1;
+        if (fw < w * 0.75 || fh < h * 0.75) { mcache[src] = null; return cb(null); }
+        var padT = Math.max(2, Math.round(fh * 0.050)), padB = Math.max(2, Math.round(fh * 0.046));
+        mcache[src] = { w: w, h: h, l: gl, t: Math.max(0, bS - padT), r: w - 1 - gr, b: Math.max(0, h - 1 - bE - padB) };
+        cb(mcache[src]);
+      } catch (err) { mcache[src] = null; cb(null); }
+    };
+    im.onerror = function () { mcache[src] = null; cb(null); };
+    im.src = src;
+  }
+
   /* The printed frame sits at a different offset inside the scan on some pages, so the neighbouring page
    * has to be cropped with its own box; otherwise its margin and hizb ornament slide into the drag window. */
+  /* Clip a copy to its own crop box. Belt and braces with the position: even if a page's frame sits at a
+   * different offset, its margin (and any hizb ornament in it) can never paint inside the drag window. */
+  function clipTo(el, m, s) {
+    if (!m) return;
+    el.style.clipPath = 'inset(' + (m.t * s).toFixed(2) + 'px ' + (m.r * s).toFixed(2) + 'px ' +
+      (m.b * s).toFixed(2) + 'px ' + (m.l * s).toFixed(2) + 'px)';
+  }
+  function scaleOf(p, m) {
+    var cur = mcache[p.getAttribute('src') || ''];
+    var base = cur || m;
+    if (!base) return 0;
+    return (parseFloat(p.style.width) || 0) / base.w;
+  }
+  function placeCur(cur, p) {
+    measureCrop(p.getAttribute('src') || '', function (m) {
+      if (!drag || !drag.stage || drag.stage.cur !== cur || !m) return;
+      var s = scaleOf(p, m);
+      if (s) clipTo(cur, m, s);
+    });
+  }
   function placeNb(nb, dir) {
     if (!drag || !drag.stage || !nb) return;
     var p = paper(), src = nb.getAttribute('src');
     if (!p) return;
-    var cur = mcache[p.getAttribute('src') || ''];
     measureCrop(src, function (m) {
       if (!drag || !drag.stage || drag.stage.nb !== nb) return;
-      var s = cur ? (parseFloat(p.style.width) || 0) / cur.w : (parseFloat(p.style.width) || 0) / ((m && m.w) || 320);
+      var s = scaleOf(p, m);
       if (!isFinite(s) || !s) return;
       var off = dir > 0 ? -drag.stage.rect.w : drag.stage.rect.w;
       if (m) {
@@ -209,6 +273,7 @@
         nb.style.top = (-m.t * s) + 'px';
         nb.style.width = (m.w * s) + 'px';
         nb.style.height = (m.h * s) + 'px';
+        clipTo(nb, m, s);
       }
     });
   }
