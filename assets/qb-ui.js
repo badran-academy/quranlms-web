@@ -1,13 +1,3 @@
-/* «كأنها صفحة متصورة»: one fixed page geometry everywhere. This runs at parse time, before the app's module
- * executes, so the app measures a 360-reference page box on every phone and lays the text out for it. */
-(function () {
-  try {
-    var st = document.createElement('style');
-    st.id = 'qb-pin-ref';
-    st.textContent = '[data-zoom="1"]{width:352px !important;height:671px !important}';
-    (document.head || document.documentElement).appendChild(st);
-  } catch (e) {}
-})();
 /* qb-editions.js (inlined): which mushaf opens by default, and per-edition saved pages / last position.
  * Runs first, before the app's module reads storage.
  *  - DEFAULT: the original mushaf opens on every fresh start. The printed edition is only on when he
@@ -813,7 +803,11 @@
       var zr = z.getBoundingClientRect();
       if (!QB_W0) {
         if (zr.height < 120) return;
-        QB_W0 = 352; QB_H0 = 671;      /* the 360-reference page box, pinned before the app measures it */
+        /* the app lays the text out once, at mount, from the viewport width, and never re-fits: pinning its box
+         * to a reference width from outside only breaks the wrap, so the device's own first layout is the
+         * reference and everything after it is a scale */
+        QB_W0 = Math.round(zr.width);
+        QB_H0 = Math.round(zr.height);
         QB_FH = Math.round(fr.getBoundingClientRect().height);
         qbLockH = QB_FH;
       }
