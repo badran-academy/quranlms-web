@@ -1185,10 +1185,39 @@
       else if (s2 !== '⏹ إنهاء' && s2 !== 'بيتصل بالنت…') qbPlayAt = 0;
     }, true);
   } catch (e) {}
+  /* ---------- academy screens: two display fixes ----------
+   * 1. Teacher home: the empty state was a long sentence about archived students. It now says the day
+   *    is empty in one line, and keeps the one useful pointer.
+   * 2. «طلابي»: the search box and the gender filter used to sit above an empty list. A filter with
+   *    nothing to filter is hidden; it comes back the moment a student is there. Nothing else is touched. */
+  function qbAcademyPolish() {
+    try {
+      var cards = document.querySelectorAll('.card');
+      for (var i = 0; i < cards.length; i++) {
+        var c = cards[i], h = c.querySelector('h3'), t = h ? h.textContent.trim() : '';
+        if (t === 'حصص النهارده') {
+          var m = c.querySelector('.muted');
+          if (m && /مفيش طلاب نشطين مربوطين بيك/.test(m.textContent)) {
+            var want = 'مفيش حصص النهارده. لو فيه طلاب مؤرشفين هتلاقيهم في «طلابي».';
+            if (m.textContent.trim() !== want) m.textContent = want;
+          }
+        }
+        if (t === 'طلابي') {
+          var row = c.querySelector('.row'), mm = c.querySelector('.muted');
+          if (row && mm && /مفيش بيانات/.test(mm.textContent)) {
+            if (row.getAttribute('data-qbhide') !== '1') { row.setAttribute('data-qbhide', '1'); row.style.display = 'none'; }
+          } else if (row && row.getAttribute('data-qbhide') === '1') {
+            row.removeAttribute('data-qbhide'); row.style.display = '';
+          }
+        }
+      }
+    } catch (e) {}
+  }
   function boot() {
     if (!document.head.contains(style)) document.head.appendChild(style);
     tick();
     setInterval(tick, 700);
+    setInterval(qbAcademyPolish, 700);
     patchVersion();
     setInterval(patchVersion, 1000);
     setInterval(function () { try { patchShareCards(); patchBanner(); patchPlayHint(); } catch (e) {} }, 1000);
