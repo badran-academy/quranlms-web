@@ -145,10 +145,27 @@
   var drag = null;
   function rectOf(z) {
     var cp = z.style.clipPath || '';
-    var m = /inset\(([\d.]+)px ([\d.]+)px ([\d.]+)px ([\d.]+)px\)/.exec(cp);
+    /* CSS lets inset() take one to four values: inset(71.89px 0px 64.57px) is top 71.89, sides 0,
+     * bottom 64.57. Only the four-value form used to be read, so that shorthand fell back to the whole
+     * zoom box: the drag window came out 137px taller than the page box and the page under the finger sat
+     * 72px below the window's top edge. The incoming page was then staged against the window's top edge
+     * and so looked higher than the page it was replacing, dropping into place when the turn settled. */
+    var mi = /inset\(([^)]*)\)/.exec(cp);
     var W = z.clientWidth, H = z.clientHeight;
-    if (!m) return { x: 0, y: 0, w: W, h: H };
-    var t = +m[1], r = +m[2], b = +m[3], l = +m[4];
+    if (!mi) return { x: 0, y: 0, w: W, h: H };
+    function px(tok, base) {
+      if (!tok) return 0;
+      var v = parseFloat(tok);
+      if (!isFinite(v)) return 0;
+      return tok.indexOf('%') >= 0 ? v * base / 100 : v;
+    }
+    var tk = mi[1].match(/-?[\d.]+(?:px|%)?/g) || [];
+    var t = 0, r = 0, b = 0, l = 0;
+    if (tk.length === 1) { t = b = px(tk[0], H); r = l = px(tk[0], W); }
+    else if (tk.length === 2) { t = b = px(tk[0], H); r = l = px(tk[1], W); }
+    else if (tk.length === 3) { t = px(tk[0], H); r = l = px(tk[1], W); b = px(tk[2], H); }
+    else if (tk.length >= 4) { t = px(tk[0], H); r = px(tk[1], W); b = px(tk[2], H); l = px(tk[3], W); }
+    else return { x: 0, y: 0, w: W, h: H };
     var w = W - l - r, h = H - t - b;
     if (!(w > 0 && h > 0)) return { x: 0, y: 0, w: W, h: H };
     return { x: l, y: t, w: w, h: h };
@@ -229,7 +246,9 @@
         var fh = bE - bS + 1, fw = gr - gl + 1;
         if (fw < w * 0.75 || fh < h * 0.75) { mcache[src] = null; return cb(null); }
         var padT = Math.max(2, Math.round(fh * 0.050)), padB = Math.max(2, Math.round(fh * 0.046));
-        mcache[src] = { w: w, h: h, l: gl, t: Math.max(0, bS - padT), r: w - 1 - gr, b: Math.max(0, h - 1 - bE - padB) };
+        // frame-relative and unclamped, exactly as the fit measures it, so both pages in the drag window
+        // share one vertical origin and nothing moves when the turn settles
+        mcache[src] = { w: w, h: h, l: gl, t: bS - padT, r: w - 1 - gr, b: Math.max(0, h - 1 - bE - padB) };
         cb(mcache[src]);
       } catch (err) { mcache[src] = null; cb(null); }
     };
