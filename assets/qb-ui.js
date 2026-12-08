@@ -2103,23 +2103,21 @@
     function sentFlag() { try { return localStorage.getItem(FLAG) || ''; } catch (e) { return ''; } }
     function setFlag() { try { localStorage.setItem(FLAG, new Date().toISOString()); } catch (e) {} }
 
+    function why(e) {
+      var m = (e && e.message) || '';
+      if (/already asked/.test(m)) return 'انت بعت طلب النهاردة، استنى لبكرة.';
+      if (/already linked/.test(m)) return 'حسابك بقى مربوط بطالب، حدّث الصفحة.';
+      if (/no admin/.test(m)) return 'مفيش مدير مسجّل في الأكاديمية، كلّمهم بره التطبيق.';
+      if (/not allowed/.test(m)) return 'الطلب ده لولي الأمر والطالب بس.';
+      return 'مقدرتش أبعت الطلب، جرّب تاني.';
+    }
+
     function send(note, btn, s) {
       if (st.busy) return;
       st.busy = true;
       btn.disabled = true;
       btn.textContent = 'بيبعت…';
-      rpc(s, 'message_contacts').then(function (list) {
-        var admin = (list || []).filter(function (c) { return c.role === 'admin'; })[0];
-        if (!admin) throw new Error('no admin');
-        var who = st.role === 'parent' ? 'ولي أمر' : 'طالب';
-        var name = (st.me.full_name || '').trim();
-        var body = 'طلب ربط حساب — ' + who + ': ' + name + '. حسابي مش مربوط بـ' + (st.role === 'parent' ? 'أي طالب' : 'ملف طالب') + '، أرجو ربطه عشان الحصص والمتابعة تظهر لي.';
-        return fetch(SB + '/rest/v1/messages', {
-          method: 'POST',
-          headers: { apikey: KEY, Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-          body: JSON.stringify({ academy_id: st.academy, sender_id: st.me.id, recipient_id: admin.id, body: body })
-        }).then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error('http ' + r.status + ' ' + t.slice(0, 90)); }); });
-      }).then(function () {
+      rpc(s, 'request_link').then(function () {
         setFlag();
         btn.textContent = 'اتبعت ✓';
         note.textContent = 'الطلب وصل للمدير في الرسائل.';
@@ -2127,7 +2125,7 @@
       }).catch(function (e) {
         btn.disabled = false;
         btn.textContent = 'اطلب ربط حسابي';
-        note.textContent = 'مقدرتش أبعت الطلب، جرّب تاني.';
+        note.textContent = why(e);
         st.busy = false;
         try { console.warn('[qb-link-request]', e && e.message); } catch (e2) {}
       });
