@@ -878,10 +878,10 @@
   }
 
   /* ---------- a hanging network must never look like a dead button ----------
-   * After a tap on play, if nothing has started within 6 seconds, say so in one short line under the bar.
-   * While it loads the app itself writes «...» in the button, so the test is simply: is anything playing.
-   * The line goes away the moment playback starts or the attempt is abandoned. Nothing else is touched. */
-  var qbPlayAt = 0;
+   * Nothing may be drawn over the page text, so the notice lives inside the bar: while a tap on play has
+   * produced nothing for 6 seconds, the reciter box reads «بيتصل بالنت…» instead of the reciter name, and the
+   * name comes back the moment sound starts. No timer aborts the request, so a slow network can still succeed. */
+  var qbPlayAt = 0, qbRecName = null;
   function qbPlaying() {
     var bs = document.querySelectorAll('[data-bar="1"] button');
     for (var i = 0; i < bs.length; i++) if ((bs[i].textContent || '').indexOf('إيقاف مؤقت') >= 0) return true;
@@ -889,19 +889,23 @@
   }
   function patchPlayHint() {
     try {
-      var hint = document.getElementById('qb-playhint');
+      var rec = document.querySelector('[data-bar="1"] button[aria-label="القارئ"]');
+      if (!rec) return;
       var playing = qbPlaying();
       if (playing) qbPlayAt = 0;
       var waited = qbPlayAt ? Date.now() - qbPlayAt : 0;
-      if (!playing && waited > 6000 && waited < 40000) {
-        if (!hint) {
-          hint = document.createElement('div');
-          hint.id = 'qb-playhint';
-          hint.textContent = 'بيتصل بالنت… استنى شوية';
-          hint.setAttribute('style', 'position:fixed;left:50%;transform:translateX(-50%);top:104px;z-index:61;background:#14532d;color:#fff;border-radius:999px;padding:6px 14px;font-size:13px;font-family:inherit;box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none');
-          document.body.appendChild(hint);
+      var waiting = !playing && waited > 6000 && waited < 40000;
+      if (waiting) {
+        var now = (rec.textContent || '').replace(/\s+/g, ' ').trim();
+        if (now !== 'بيتصل بالنت…') {
+          if (qbRecName === null && now) qbRecName = now;
+          rec.textContent = 'بيتصل بالنت…';
         }
-      } else if (hint) { hint.remove(); }
+      } else if (qbRecName !== null) {
+        var cur = (rec.textContent || '').replace(/\s+/g, ' ').trim();
+        if (cur === 'بيتصل بالنت…') rec.textContent = qbRecName;
+        qbRecName = null;
+      }
     } catch (e) {}
   }
   try {
@@ -910,7 +914,7 @@
       if (!t) return;
       var s2 = (t.textContent || '').replace(/\s+/g, ' ').trim();
       if (s2 === '▶ استماع' || s2 === '▶ استكمال') qbPlayAt = Date.now();
-      else if (s2 !== '⏹ إنهاء') qbPlayAt = 0;
+      else if (s2 !== '⏹ إنهاء' && s2 !== 'بيتصل بالنت…') qbPlayAt = 0;
     }, true);
   } catch (e) {}
   function boot() {
