@@ -47,6 +47,23 @@
  * which is how a printed Arabic page turns.
  */
 (function () {
+  /* ---------- automated sessions are not counted ----------
+   * The app writes one device row (app_install_visits) per install id. A test browser has a fresh storage every
+   * run, so each run looked like a new phone. When the page runs automated (webdriver or a headless user agent)
+   * that write is swallowed here and never leaves the page. */
+  var AUTOMATED = false;
+  try { AUTOMATED = navigator.webdriver === true || /Headless/i.test(navigator.userAgent || ''); } catch (e) {}
+  if (AUTOMATED && typeof window.fetch === 'function') {
+    var realFetch = window.fetch;
+    window.fetch = function (input, init) {
+      try {
+        var u = typeof input === 'string' ? input : (input && input.url) || '';
+        var m = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+        if (m === 'POST' && u.indexOf('app_install_visits') >= 0) return Promise.resolve(new Response(null, { status: 204 }));
+      } catch (e) {}
+      return realFetch.apply(this, arguments);
+    };
+  }
   var TAG = '[qb-ui]';
   /* Finger-following paging is OFF while it is not smooth enough for the phone: he reported the same
    * shake three times, so the app's own swipe pages again for now. The whole drag path stays in this file
@@ -713,12 +730,52 @@
     } catch (e) {}
   }
 
+
+  /* ---------- «تحميلات لينك المشاركة»: the headline is devices, not opens ----------
+   * The app's own card shows the share-link open count as the big number and the device count in small print.
+   * The originals are left alone (the app keeps them current); they are hidden and replaced by a headline that
+   * reads the device count live, with the share-link opens as a small line. */
+  function patchShareCards() {
+    var labs = document.querySelectorAll('div.muted');
+    for (var i = 0; i < labs.length; i++) {
+      var lab = labs[i];
+      if ((lab.textContent || '').trim() !== 'بدء تحميل من لينكك') continue;
+      var par = lab.parentElement, big = lab.previousElementSibling;
+      if (!par || !big) continue;
+      var dev = null, ds = par.querySelectorAll('div');
+      for (var j = 0; j < ds.length; j++) if ((ds[j].textContent || '').indexOf('📱 أجهزة التطبيق') === 0) { dev = ds[j]; break; }
+      if (!dev) continue;
+      var hb = dev.querySelector('b');
+      var h = par.querySelector('.qb-hd');
+      if (!h) {
+        h = document.createElement('div'); h.className = 'qb-hd';
+        h.innerHTML = '<div class="qb-hn" style="font-weight:700;color:#148040;font-size:36px"></div>' +
+          '<div class="muted" style="font-size:11px">جهاز فتح التطبيق (الجهاز بيتحسب مرة واحدة)</div>' +
+          '<div class="muted qb-ho" style="font-size:12px;margin-top:2px"></div>';
+        par.insertBefore(h, big);
+        big.style.display = 'none'; lab.style.display = 'none'; dev.style.display = 'none';
+      }
+      var T = (hb ? hb.textContent : '').trim();
+      var hn = h.querySelector('.qb-hn');
+      var none = !T || T === '—' || /^[0٠]+$/.test(T);
+      var t1 = none ? ((T === '—' && /غير متاح/.test((big.textContent || ''))) ? 'غير متاح دلوقتي' : 'لسه مفيش') : T;
+      if (hn.textContent !== t1) hn.textContent = t1;
+      hn.style.fontSize = none ? '20px' : '36px';
+      hn.style.color = none ? '#8a7a52' : '#148040';
+      var S = (big.textContent || '').trim();
+      var t2 = 'فتحات لينك المشاركة (مش أجهزة): ' + (/^[\d٠-٩]+$/.test(S) ? S : 'لسه مفيش');
+      var ho = h.querySelector('.qb-ho');
+      if (ho.textContent !== t2) ho.textContent = t2;
+    }
+  }
+
   function boot() {
     if (!document.head.contains(style)) document.head.appendChild(style);
     tick();
     setInterval(tick, 700);
     patchVersion();
     setInterval(patchVersion, 1000);
+    setInterval(function () { try { patchShareCards(); } catch (e) {} }, 1000);
     window.addEventListener('resize', tick);
     window.addEventListener('orientationchange', tick);
   }
