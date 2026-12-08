@@ -949,6 +949,19 @@
       if (playing) qbPlayAt = 0;
       var waited = qbPlayAt ? Date.now() - qbPlayAt : 0;
       var waiting = !playing && waited > 6000 && waited < 40000;
+      /* a cached answer that never starts (a dead file behind a URL that hangs instead of erroring) is dropped
+       * and play is tapped once more, so the app refetches it instead of leaving him on silence */
+      if (waiting && qbAuLast && Date.now() - qbAuRetryAt > 10000) {
+        var dk = qbAuLast; qbAuLast = null; qbAuRetryAt = Date.now();
+        try { window.localStorage.removeItem(dk); } catch (e4) {}
+        try {
+          var pb = document.querySelectorAll('[data-bar="1"] button');
+          for (var pi = 0; pi < pb.length; pi++) {
+            var ps = (pb[pi].textContent || '').replace(/\s+/g, ' ').trim();
+            if (ps === '▶ استماع' || ps === '▶ استكمال') { pb[pi].click(); break; }
+          }
+        } catch (e5) {}
+      }
       if (waiting) {
         var now = (rec.textContent || '').replace(/\s+/g, ' ').trim();
         if (now !== 'بيتصل بالنت…') {
