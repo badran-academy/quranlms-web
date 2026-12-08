@@ -64,9 +64,18 @@
   style.id = 'qb-ui-style';
   style.textContent = [
     /* 1. the bottom bar goes; the page keeps the space it used */
-    '[data-bar="1"]{display:none !important}',
+    '[data-bar="1"][style*="position: fixed"]{display:none !important}',
     '[data-mushaf]{--bbar:0px !important}',
-    '[data-frame="1"]{inset:3px 0 3px !important}',
+    /* the page sits under the top bar (its height is kept in --mbar) and runs to the bottom edge */
+    '[data-frame="1"]{top:calc(var(--mbar,0px) + 3px) !important;bottom:3px !important;left:0 !important;right:0 !important}',
+    /* the app's own top reading bar carries only: surah, ayah, page search, listen, reader.
+     * Everything else in it stays in the app, hidden, and is not removed. */
+    '[data-bar="1"][style*="position: absolute"]{padding:6px 6px 6px 56px !important;box-shadow:none !important}',
+    '[data-bar="1"][style*="position: absolute"]>div:first-child{flex-wrap:wrap !important;gap:6px !important}',
+    '[data-bar="1"] .bar2{display:none !important}',
+    '[data-bar="1"] button[title="إقلال شريط القراءة"]{display:none !important}',
+    '#qb-pgtop{flex:0 0 auto;display:flex;align-items:center;gap:4px;font-size:13px;font-weight:700}',
+    '#qb-pgtop input{width:58px;height:38px;text-align:center;font-size:18px;font-weight:800;border:1px solid #c9c9c9;border-radius:8px;background:#fff;color:#1d1d1d;padding:0}',
     /* 2. the ••• button and its sheet */
     '#qb-fab{position:fixed;top:10px;left:10px;z-index:70;width:40px;height:40px;border-radius:50%;',
     'border:1px solid rgba(107,78,18,.25);background:rgba(143,201,164,.95);color:#fff;font-size:19px;',
@@ -527,6 +536,64 @@
     return true;
   }
 
+
+  /* ---------- the top bar: surah, ayah, page search, listen, reader ----------
+   * These are the app's own controls (its top reading bar). The app opens that bar by a tap on the page and
+   * a second tap closes it; here it is kept open. The page search is the one control the app only has in
+   * the hidden bottom bar, so a field is added to the top row that drives the app's own page input. */
+  var lastOpen = 0;
+  function topBar() { return document.querySelector('[data-bar="1"][style*="position: absolute"]'); }
+  function footBack() {
+    var b = document.querySelectorAll('[data-bar="1"][style*="position: fixed"] button');
+    for (var i = 0; i < b.length; i++) if ((b[i].textContent || '').indexOf('رجوع للمصحف العادي') >= 0) return true;
+    return false;
+  }
+  function openTop() {
+    var z = zoom();
+    if (!z || Date.now() - lastOpen < 350) return;
+    lastOpen = Date.now();
+    var r = z.getBoundingClientRect();
+    var x = r.left + r.width / 2, y = r.top + r.height / 2;
+    ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(function (t) {
+      z.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, view: window }));
+    });
+  }
+  function goPage(n) {
+    if (isNaN(n) || n < 1) return;
+    var i = pageInput();
+    if (!i) return;
+    i.value = String(n);
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+    i.dispatchEvent(new Event('change', { bubbles: true }));
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+    i.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+    i.blur();
+  }
+  function ensureTop() {
+    var h = host();
+    if (!h || !narrow()) return;
+    var tb = topBar();
+    if (!tb) { if (!footBack()) openTop(); return; }
+    var ay = tb.querySelector('select[aria-label="الآية"]');
+    var box = document.getElementById('qb-pgtop');
+    if (ay && (!box || !tb.contains(box))) {
+      box = document.createElement('label');
+      box.id = 'qb-pgtop';
+      box.innerHTML = '<span>صفحة</span><input inputmode="numeric" pattern="[0-9]*" aria-label="بحث برقم الصفحة">';
+      ay.parentNode.insertBefore(box, ay.nextSibling);
+      var inp = box.querySelector('input');
+      var fire = function () { goPage(parseInt(String(inp.value).replace(/[^\d]/g, ''), 10)); };
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); fire(); } });
+      inp.addEventListener('change', fire);
+    }
+    if (box) {
+      var f = box.querySelector('input');
+      var p = curPage();
+      if (document.activeElement !== f && !isNaN(p)) f.value = String(p);
+    }
+    try { h.style.setProperty('--mbar', tb.offsetHeight + 'px'); } catch (e) {}
+  }
+
   var prefetched = '';
   function prefetch() {
     var p = paper();
@@ -551,12 +618,14 @@
     if (!narrow()) { clearDrag(); return; }
     buildSheet();
     syncSheet();
+    ensureTop();
     prefetch();
   }
   function boot() {
     if (!document.head.contains(style)) document.head.appendChild(style);
     tick();
     setInterval(tick, 700);
+    try { new MutationObserver(function () { if (host() && !topBar() && narrow() && !footBack()) setTimeout(ensureTop, 60); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
     window.addEventListener('resize', tick);
     window.addEventListener('orientationchange', tick);
   }
