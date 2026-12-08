@@ -64,34 +64,43 @@
   style.id = 'qb-ui-style';
   style.textContent = [
     /* 1. the bottom bar goes; the page keeps the space it used */
-    '[data-bar="1"][style*="position: fixed"]{display:none !important}',
-    '[data-mushaf]{--bbar:0px !important}',
+    'html:not(.qb-tas) [data-bar="1"][style*="position: fixed"]{display:none !important}',
+    '/* tasmee: the app keeps its own bottom bar so «رجوع للمصحف العادي» is reachable */',
+    'html:not(.qb-tas) [data-mushaf]{--bbar:0px !important}',
     /* the page sits under the top bar (its height is kept in --mbar) and runs to the bottom edge */
-    '[data-frame="1"]{top:calc(var(--mbar,0px) + 3px) !important;bottom:3px !important;left:0 !important;right:0 !important}',
+    'html:not(.qb-tas) [data-frame="1"]{top:calc(var(--mbar,0px) + 3px) !important;bottom:3px !important;left:0 !important;right:0 !important}',
     /* the app's own top reading bar carries only: surah, ayah, page search, listen, reader.
      * Everything else in it stays in the app, hidden, and is not removed. */
-    '[data-bar="1"][style*="position: absolute"]{padding:6px 6px 6px 56px !important;box-shadow:none !important}',
-    '[data-bar="1"][style*="position: absolute"]>div:first-child{flex-wrap:wrap !important;gap:6px !important}',
+    '[data-bar="1"][style*="position: absolute"]{padding:4px 6px !important;box-shadow:none !important}',
+    '[data-bar="1"][style*="position: absolute"]>div:first-child{display:flex !important;flex-wrap:wrap !important;gap:5px !important;align-items:stretch !important}',
+    '[data-bar="1"][style*="position: absolute"]>div:first-child::after{content:"";order:4;flex:0 0 100%;height:0}',
+    '[data-bar="1"][style*="position: absolute"] select{height:38px !important;font-size:14px !important;padding:0 4px !important;min-width:0 !important;max-width:none !important;width:auto !important;flex:1 1 0 !important;margin:0 !important}',
+    '[data-bar="1"][style*="position: absolute"] button{height:38px !important;font-size:14px !important;padding:0 8px !important;min-height:0 !important;white-space:nowrap;margin:0 !important}',
     '[data-bar="1"] .bar2{display:none !important}',
     '[data-bar="1"] button[title="إقلال شريط القراءة"]{display:none !important}',
-    '#qb-pgtop{flex:0 0 auto;display:flex;align-items:center;gap:4px;font-size:13px;font-weight:700}',
-    '#qb-pgtop input{width:58px;height:38px;text-align:center;font-size:18px;font-weight:800;border:1px solid #c9c9c9;border-radius:8px;background:#fff;color:#1d1d1d;padding:0}',
+    '#qb-menubtn{order:0 !important;flex:0 0 auto !important}',
+    '[data-bar="1"][style*="position: absolute"] select:not([aria-label="الآية"]){order:1 !important;flex-grow:1.5 !important}',
+    '[data-bar="1"][style*="position: absolute"] select[aria-label="الآية"]{order:2 !important}',
+    '#qb-pgtop{display:flex;align-items:stretch;order:3 !important;flex:1 1 0 !important;min-width:0 !important;margin:0}',
+    '[data-bar="1"][style*="position: absolute"] button[aria-label="القارئ"]{order:5 !important;flex:1 1 0 !important;min-width:0 !important;overflow:hidden;text-overflow:ellipsis}',
+    '[data-bar="1"][style*="position: absolute"] button.pri{order:6 !important;flex:1 1 0 !important;min-width:0 !important}',
+    '#qb-pgtop input{width:100%;min-width:0;height:38px;text-align:center;font-size:16px;font-weight:800;border:1px solid #c9c9c9;border-radius:8px;background:#fff;color:#1d1d1d;padding:0;box-sizing:border-box}',
     /* 2. the ••• button and its sheet */
-    '#qb-fab{position:fixed;top:10px;left:10px;z-index:70;width:40px;height:40px;border-radius:50%;',
-    'border:1px solid rgba(107,78,18,.25);background:rgba(143,201,164,.95);color:#fff;font-size:19px;',
-    'font-weight:800;line-height:1;display:flex;align-items:center;justify-content:center;',
-    'box-shadow:0 2px 6px rgba(0,0,0,.18);padding:0;margin:0;cursor:pointer;touch-action:manipulation}',
-    '#qb-fab:active{transform:scale(.96)}',
-    '#qb-sheet{position:fixed;top:56px;left:10px;z-index:71;min-width:210px;padding:10px;border-radius:12px;',
-    'background:#fdf9ec;border:1px solid #c9b98a;box-shadow:0 6px 18px rgba(0,0,0,.22);',
-    'font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:#4a3a12;display:none;direction:rtl}',
-    '#qb-sheet[data-open="1"]{display:block}',
-    '#qb-sheet .qb-row{display:flex;align-items:center;gap:8px;margin:6px 0}',
-    '#qb-sheet .qb-lab{font-size:12px;font-weight:700;opacity:.8;min-width:56px}',
-    '#qb-sheet input{width:76px;height:34px;text-align:center;font-size:17px;font-weight:700;',
+    /* 2. the القائمة button (in the top bar) and the drawer */
+    '#qb-menubtn{flex:0 0 auto;height:36px;padding:0 10px;border-radius:9px;border:1px solid rgba(107,78,18,.3);background:#8fc9a4;color:#fff;font-weight:800;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:5px}',
+    '#qb-scrim{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.4);display:none}',
+    '#qb-sheet{position:fixed;top:0;bottom:0;right:0;z-index:71;width:min(310px,86vw);padding:0;',
+    'background:#fdf9ec;border-left:1px solid #c9b98a;box-shadow:-6px 0 18px rgba(0,0,0,.25);',
+    'font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:#4a3a12;display:none;direction:rtl;overflow-y:auto;overscroll-behavior:contain}',
+    '#qb-sheet[data-open="1"],#qb-scrim[data-open="1"]{display:block}',
+    '#qb-sheet .qb-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:#8fc9a4;color:#fff;font-weight:800;font-size:17px}',
+    '#qb-sheet .qb-x{background:none;border:0;color:#fff;font-size:22px;cursor:pointer;padding:0 4px}',
+    '#qb-sheet .qb-row{display:flex;align-items:center;gap:8px;margin:0;padding:10px 16px;border-bottom:1px solid #eadfb8}',
+    '#qb-sheet .qb-lab{font-size:13px;font-weight:700;opacity:.8;min-width:50px}',
+    '#qb-sheet input{width:76px;height:36px;text-align:center;font-size:17px;font-weight:700;',
     'border:1px solid #c9b98a;border-radius:8px;background:#fff;color:#4a3a12}',
-    '#qb-sheet button{flex:1;height:38px;border-radius:9px;border:1px solid #c9b98a;background:#f6ecce;',
-    'color:#6b4e12;font-weight:800;font-size:13px;cursor:pointer}',
+    '#qb-sheet .qb-item{display:block;width:100%;text-align:right;padding:14px 16px;border:0;border-bottom:1px solid #eadfb8;background:transparent;color:#4a3a12;font-weight:700;font-size:15px;cursor:pointer;font-family:inherit}',
+    '#qb-sheet .qb-item:active{background:#f1e6c0}',
     '#qb-sheet .qb-of{font-size:11px;opacity:.75}',
     /* 3. the drag layer */
     '[data-zoom="1"][data-qbdrag="1"]{cursor:grabbing}',
@@ -121,37 +130,71 @@
     return (p.getAttribute('src') || '').replace(/p\d+\.webp/, 'p' + String(n).padStart(3, '0') + '.webp');
   }
 
-  /* ---------- the ••• sheet ---------- */
+  /* ---------- the القائمة drawer ---------- */
+  function drawerOpen(v) {
+    var sh = document.getElementById('qb-sheet'), sc = document.getElementById('qb-scrim');
+    if (!sh) return;
+    if (v) { buildItems(); syncSheet(); }
+    sh.setAttribute('data-open', v ? '1' : '0');
+    if (sc) sc.setAttribute('data-open', v ? '1' : '0');
+  }
+  /* the app's own controls that live in the hidden second row (and, in tasmee', the way back) */
+  function appEntries() {
+    var out = [], seen = {};
+    var rows = document.querySelectorAll('[data-bar="1"] .bar2 button');
+    var foot = document.querySelectorAll('[data-bar="1"][style*="position: fixed"] button');
+    function add(b) {
+      var t = (b.innerText || b.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!t || t === '⋯' && false) return;
+      if (/^(السابقة|التالية|حفظ الصفحة)/.test(t) || /حفظ الصفحة/.test(t)) return;
+      var k = t; if (seen[k]) return; seen[k] = 1;
+      out.push({ label: t, el: b });
+    }
+    if (!footBack()) {
+      if (typeof window.__qbToggle === 'function') out.push({ label: '📖 الطبعة / الخط', fn: function () { window.__qbToggle(); } });
+      if (typeof window.__qbAll === 'function') out.push({ label: '⬇ تحميل الطبعة كاملة', keep: true, fn: function (btn) { window.__qbAll(btn); } });
+      out.forEach(function (o) { seen[o.label] = 1; });
+    }
+    for (var i = 0; i < rows.length; i++) add(rows[i]);
+    for (var j = 0; j < foot.length; j++) if ((foot[j].textContent || '').indexOf('رجوع للمصحف العادي') >= 0) add(foot[j]);
+    return out;
+  }
+  function buildItems() {
+    var box = document.getElementById('qb-items');
+    if (!box) return;
+    box.innerHTML = '';
+    appEntries().forEach(function (it) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'qb-item'; b.textContent = it.label;
+      b.addEventListener('click', function () {
+        if (it.keep) { try { it.fn(b); } catch (e) { console.warn(TAG, 'entry failed', it.label); } return; }
+        drawerOpen(false);
+        setTimeout(function () { try { if (it.fn) it.fn(); else it.el.click(); } catch (e) { console.warn(TAG, 'entry failed', it.label); } }, 60);
+      });
+      box.appendChild(b);
+    });
+  }
   function buildSheet() {
-    if (document.getElementById('qb-fab')) return;
-    var fab = document.createElement('button');
-    fab.id = 'qb-fab';
-    fab.type = 'button';
-    fab.setAttribute('aria-label', 'القائمة');
-    fab.textContent = '•••';
+    if (document.getElementById('qb-sheet')) return;
+    var sc = document.createElement('div');
+    sc.id = 'qb-scrim';
     var sheet = document.createElement('div');
     sheet.id = 'qb-sheet';
     sheet.setAttribute('role', 'dialog');
     sheet.innerHTML =
+      '<div class="qb-head"><span>القائمة</span><button type="button" class="qb-x" aria-label="إغلاق">✕</button></div>' +
       '<div class="qb-row"><span class="qb-lab">الصفحة</span>' +
       '<input id="qb-page" inputmode="numeric" pattern="[0-9]*" aria-label="رقم الصفحة">' +
       '<span class="qb-of" id="qb-of"></span></div>' +
-      '<div class="qb-row"><button type="button" id="qb-bm">🔖 حفظ الصفحة</button></div>';
-    document.body.appendChild(fab);
+      '<button type="button" class="qb-item" id="qb-bm">🔖 حفظ الصفحة</button>' +
+      '<div id="qb-items"></div>';
+    document.body.appendChild(sc);
     document.body.appendChild(sheet);
-    fab.addEventListener('click', function (e) {
-      e.stopPropagation();
-      var open = sheet.getAttribute('data-open') === '1';
-      sheet.setAttribute('data-open', open ? '0' : '1');
-      if (!open) syncSheet();
-    });
-    document.addEventListener('click', function (e) {
-      if (sheet.getAttribute('data-open') !== '1') return;
-      if (e.target === fab || sheet.contains(e.target)) return;
-      sheet.setAttribute('data-open', '0');
-    });
+    sc.addEventListener('click', function () { drawerOpen(false); });
+    sheet.querySelector('.qb-x').addEventListener('click', function () { drawerOpen(false); });
     document.getElementById('qb-bm').addEventListener('click', function () {
       var b = barBtn('حفظ الصفحة') || document.querySelector('[data-bar="1"][aria-label="حفظ الصفحة"]');
+      drawerOpen(false);
       if (b) b.click();
       else console.warn(TAG, 'bookmark control not found');
     });
@@ -159,14 +202,8 @@
     function go() {
       var n = parseInt(String(inp.value).replace(/[^\d]/g, ''), 10);
       if (isNaN(n) || n < 1) return;
-      var i = pageInput();
-      if (!i) return;
-      i.value = String(n);
-      i.dispatchEvent(new Event('input', { bubbles: true }));
-      i.dispatchEvent(new Event('change', { bubbles: true }));
-      i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
-      i.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
-      i.blur();
+      goPage(n);
+      drawerOpen(false);
     }
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } });
     inp.addEventListener('change', go);
@@ -572,14 +609,29 @@
   function ensureTop() {
     var h = host();
     if (!h || !narrow()) return;
+    document.documentElement.classList.toggle('qb-tas', footBack());
     var tb = topBar();
     if (!tb) { if (!footBack()) openTop(); return; }
+    /* the app's «⋯ المزيد» only swaps the second row for its longer set; it is hidden, so open it once
+     * and the settings, tasmee', tafsir and night mode entries exist for the القائمة list. */
+    if (!footBack()) {
+      var mm = tb.querySelectorAll('.bar2 button');
+      for (var q = 0; q < mm.length; q++) if ((mm[q].textContent || '').indexOf('المزيد') >= 0) { try { mm[q].click(); } catch (e) {} break; }
+    }
+    var row = tb.firstElementChild;
+    if (row && !document.getElementById('qb-menubtn')) {
+      var mb = document.createElement('button');
+      mb.id = 'qb-menubtn'; mb.type = 'button'; mb.setAttribute('aria-label', 'القائمة');
+      mb.innerHTML = '<span style="font-size:17px;line-height:1">☰</span><span>القائمة</span>';
+      mb.addEventListener('click', function (e) { e.stopPropagation(); drawerOpen(true); });
+      row.insertBefore(mb, row.firstChild);
+    }
     var ay = tb.querySelector('select[aria-label="الآية"]');
     var box = document.getElementById('qb-pgtop');
     if (ay && (!box || !tb.contains(box))) {
       box = document.createElement('label');
       box.id = 'qb-pgtop';
-      box.innerHTML = '<span>صفحة</span><input inputmode="numeric" pattern="[0-9]*" aria-label="بحث برقم الصفحة">';
+      box.innerHTML = '<input inputmode="numeric" pattern="[0-9]*" placeholder="صفحة" aria-label="بحث برقم الصفحة">';
       ay.parentNode.insertBefore(box, ay.nextSibling);
       var inp = box.querySelector('input');
       var fire = function () { goPage(parseInt(String(inp.value).replace(/[^\d]/g, ''), 10)); };
