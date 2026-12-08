@@ -174,7 +174,10 @@
     var g = document.createElement('img');
     g.src = src;
     g.setAttribute('data-qbslide', '1');
-    g.style.cssText = 'position:absolute;object-fit:fill;max-width:none;max-height:none;background:#fff;' +
+    // translate3d + will-change put each page on its own compositor layer, so a drag frame only moves
+    // layers instead of repainting two full-page images.
+    g.style.cssText = 'position:absolute;object-fit:fill;max-width:none;max-height:none;' +
+      'will-change:transform;backface-visibility:hidden;transform:translate3d(0,0,0);' +
       'left:' + ((parseFloat(p.style.left) || 0) - r.x + off) + 'px;' +
       'top:' + ((parseFloat(p.style.top) || 0) - r.y) + 'px;' +
       'width:' + (p.style.width || '0') + ';height:' + (p.style.height || '0');
@@ -299,16 +302,33 @@
   function clearDrag() {
     if (!drag) return;
     if (drag.stage && drag.stage.el.parentNode) drag.stage.el.parentNode.removeChild(drag.stage.el);
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     var p = paper();
     if (p) { p.style.visibility = ''; p.style.transition = ''; }
+    if (drag.hidden && drag.hidden !== p) { drag.hidden.style.visibility = ''; drag.hidden.style.transition = ''; }
     var z = zoom();
     if (z) z.removeAttribute('data-qbdrag');
     drag = null;
   }
-  function slideTo(dx) {
+  /* One write per frame, not one per touch event: a phone can deliver two or three touchmoves inside a
+   * single frame, and writing the transform on each of them invalidates the layers again and again for a
+   * frame that is only painted once. The latest position is kept and applied in the next frame. */
+  var rafId = 0, pendDx = 0;
+  function applyDx() {
     if (!drag || !drag.stage) return;
-    drag.stage.cur.style.transform = 'translateX(' + dx + 'px)';
-    drag.stage.nb.style.transform = 'translateX(' + dx + 'px)';
+    var t = 'translate3d(' + pendDx + 'px,0,0)';
+    drag.stage.cur.style.transform = t;
+    drag.stage.nb.style.transform = t;
+  }
+  function slideTo(dx) {
+    pendDx = dx;
+    if (rafId) return;
+    rafId = requestAnimationFrame(function () { rafId = 0; applyDx(); });
+  }
+  function flushDx(dx) {
+    if (typeof dx === 'number') pendDx = dx;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    applyDx();
   }
   function beginDrag(e) {
     var z = zoom(), p = paper();
@@ -342,7 +362,7 @@
     drag.dir = dx > 0 ? 1 : -1;
     drag.stage = buildStage(drag.dir);
     var p = paper();
-    if (drag.stage && p) { p.style.visibility = 'hidden'; placeNb(drag.stage.nb, drag.dir); }
+    if (drag.stage && p) { drag.hidden = p; p.style.visibility = 'hidden'; placeNb(drag.stage.nb, drag.dir); }
   }
   function updateDrag(dx) {
     // RTL: drag right -> next page from the left, drag left -> previous. Keep the direction sticky for the
@@ -368,24 +388,41 @@
     return true;
   }
   function onMove(e) {
-    if (!drag || e.pointerType !== 'mouse') return;
+    if (!drag || drag.done || e.pointerType !== 'mouse') return;
     if (moveTo2(e.clientX, e.clientY) && e.cancelable) e.preventDefault();
   }
+  /* Release. The old path tore the window down 20ms after a 180ms transition and re-rendered the page in
+   * the same tick, so the app's full re-measure landed on the frame the animation ended: the jerk he sees
+   * as the turn settles. Now the window stays up until the app has actually painted the new page, and the
+   * swap happens underneath it, so nothing is ever shown half-rendered. */
   function finish(complete) {
     if (!drag || !drag.stage) { clearDrag(); return; }
-    var w = drag.stage.rect.w;
+    var st = drag.stage, w = st.rect.w;
     var dx = complete ? (drag.dir > 0 ? w : -w) : 0;
-    drag.stage.cur.style.transition = 'transform ' + ANIM_MS + 'ms ease-out';
-    drag.stage.nb.style.transition = 'transform ' + ANIM_MS + 'ms ease-out';
-    slideTo(dx);
     var dir = drag.dir;
-    setTimeout(function () {
-      clearDrag();
-      if (complete) {
-        var b = dir > 0 ? barBtn('التالية') : barBtn('السابقة');
-        if (b) b.click();
-      }
-    }, ANIM_MS + 20);
+    drag.done = true;   // a stray move during the settle must not fight the animation
+    st.cur.style.transition = 'transform ' + ANIM_MS + 'ms ease-out';
+    st.nb.style.transition = 'transform ' + ANIM_MS + 'ms ease-out';
+    flushDx(dx);
+    var swapped = false;
+    function swap() {
+      if (swapped) return;
+      swapped = true;
+      if (!complete) { clearDrag(); return; }
+      var b = barBtn(dir > 0 ? 'التالية' : 'السابقة');
+      if (!b) { clearDrag(); return; }
+      var p0 = paper(), src0 = (p0 && p0.getAttribute('src')) || '';
+      b.click();
+      var t0 = Date.now();
+      (function poll() {
+        var q = paper(), src1 = (q && q.getAttribute('src')) || '';
+        if ((src1 && src1 !== src0 && q.complete) || Date.now() - t0 > 280) { clearDrag(); return; }
+        requestAnimationFrame(poll);
+      })();
+    }
+    var onEnd = function () { st.el.removeEventListener('transitionend', onEnd); swap(); };
+    st.el.addEventListener('transitionend', onEnd);
+    setTimeout(function () { st.el.removeEventListener('transitionend', onEnd); swap(); }, ANIM_MS + 90);
   }
   function onUp(e) {
     if (!drag) return;
@@ -416,7 +453,7 @@
     if (p) beginDrag({ clientX: p.x, clientY: p.y });
   }
   function onTouchMove(e) {
-    if (!drag) return;
+    if (!drag || drag.done) return;
     if (e.touches.length !== 1) { if (drag.active) finish(false); else clearDrag(); return; }
     var p = touchXY(e.touches[0]);
     if (!p) return;
