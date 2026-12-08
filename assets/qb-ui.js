@@ -1241,6 +1241,7 @@
       if (!(h > 160)) h = Math.round(vh - QB_CHAT_TOP);
       card.style.setProperty('height', h + 'px', 'important');
       card.style.setProperty('max-height', h + 'px', 'important');
+      card.style.setProperty('min-height', '0', 'important');
       card.style.setProperty('display', 'flex', 'important');
       card.style.setProperty('flex-direction', 'column', 'important');
       card.style.setProperty('overflow', 'hidden', 'important');
