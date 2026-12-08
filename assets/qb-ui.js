@@ -5,6 +5,49 @@
  *  - PER EDITION: while the printed edition is on, the app's saved-pages list (qf_saved_pages:*) and its
  *    last position (qf_page, qf_pos, qf_posed) are read and written under a key with '@p' appended, so
  *    the two editions never touch each other's. The original keeps the keys it always had. */
+/* qb-toast-clean.js (inlined): a database table name must never reach a screen.
+ * The app's data layer builds every save confirmation as «تم حفظ <noun>», and for a table it has no
+ * Arabic noun for it falls back to the raw table name, so a write to announcement_receipts showed
+ * «تم حفظ announcement_receipts» to the teacher. This wraps window.dispatchEvent and rewrites the text
+ * of 'app-toast' events before any listener sees them: known tables get their plain Arabic noun, any
+ * other snake_case identifier becomes «البيانات» / "data", and nothing shaped like a table name survives. */
+(function () {
+  try {
+    var raw = window.dispatchEvent;
+    var AR = { announcement_receipts: 'الخبر', session_students: 'الموعد', student_contacts: 'البيانات',
+      messages: 'الرسالة', notifications: 'الإشعار', push_subscriptions: 'الإشعار', login_events: 'الدخول' };
+    var EN = { announcement_receipts: 'the news item', messages: 'the message', notifications: 'the notification' };
+    function clean(t) {
+      if (typeof t !== 'string' || !t) return t;
+      var ar = /[\u0600-\u06FF]/.test(t);
+      /* database errors name tables too: «for table messages», «relation "public.x"» - scrub first, always */
+      t = t.replace(/\b(table|relation)\s+"?[a-z][a-z0-9_]*"?/gi, ar ? 'الجدول' : 'the table');
+      var m = t.match(/[a-z][a-z0-9]*(?:_[a-z0-9]+)+/i);
+      if (!m) return t;
+      var table = m[0].toLowerCase();
+      var noun = (ar ? AR[table] : EN[table]) || (ar ? 'البيانات' : 'data');
+      var out = t.replace(new RegExp('\\s*' + m[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '');
+      out = out.replace(/\s{2,}/g, ' ').trim();
+      if (!out || /^تم حفظ$/i.test(out) || /^saved$/i.test(out)) out = (ar ? 'تم حفظ ' : 'Saved ') + noun;
+      else if (/^تم (حفظ|إضافة|حذف)$/.test(out)) out = out + ' ' + noun;
+      else if (ar && /^تم /.test(out)) out = out + ' ' + noun;
+      else if (!ar && /^(added|saved|deleted)$/i.test(out)) out = out + ' ' + noun;
+      /* error text from the database also names tables: «for table messages», «relation "public.x"» */
+      out = out.replace(/\b(table|relation)\s+"?[a-z][a-z0-9_]*"?/gi, ar ? 'الجدول' : 'the table');
+      /* last resort: nothing shaped like a table name leaves this function */
+      return out.replace(/\s*[a-z][a-z0-9]*(?:_[a-z0-9]+)+\s*/gi, ' ').replace(/\s{2,}/g, ' ').trim();
+    }
+    window.dispatchEvent = function (ev) {
+      try {
+        if (ev && ev.type === 'app-toast' && ev.detail && typeof ev.detail.text === 'string') {
+          ev.detail.text = clean(ev.detail.text);
+        }
+      } catch (e) {}
+      return raw.apply(window, arguments);
+    };
+    window.__qbToastClean = clean;
+  } catch (e) { try { console.warn('[qb-toast-clean]', e); } catch (e2) {} }
+})();
 (function () {
   try {
     var S = Storage.prototype, rawGet = S.getItem, rawSet = S.setItem, rawRem = S.removeItem;
