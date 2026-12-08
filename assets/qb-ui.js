@@ -2463,17 +2463,21 @@
         if (last && last !== v && String(last.className || '').indexOf('muted') < 0 && !b.querySelector('[data-qbl]')) b.insertBefore(lab, last);
       });
     }
-    function forward(row, ayahRow) {
-      var pb = row.querySelectorAll('button'), nb = ayahRow.querySelectorAll('button'), k, i;
+    function forward(row) {
+      var pb = row.querySelectorAll('button'), k;
       for (k = 0; k < pb.length; k++) {
         (function (btn) {
           if (btn.__qbf) return;
           btn.__qbf = 1;
           btn.addEventListener('click', function (ev) {
-            if (!findSheet()) return; // sheet closed: the row turns pages again, untouched
+            var sh = findSheet();
+            if (!sh) return; // sheet closed: the row turns pages again, untouched
             var wantPrev = isPrev(btn), wantNext = isNext(btn);
             if (!wantPrev && !wantNext) return;
-            var target = null;
+            // the sheet redraws its own row for every ayah, so its buttons are looked up again on each click
+            var rows = rowsIn(sh.root), ar = rows.length ? rows[0] : null;
+            if (!ar) return;
+            var nb = ar.querySelectorAll('button'), target = null, i;
             for (i = 0; i < nb.length; i++) {
               if (wantPrev && isPrev(nb[i])) target = nb[i];
               if (wantNext && isNext(nb[i])) target = nb[i];
@@ -2498,7 +2502,8 @@
       var pr = pageRow();
       if (!pr || !ayahRow) return;
       ayahRow.style.display = 'none';
-      forward(pr, ayahRow);
+      ayahRow.setAttribute('data-qbhide', '1');
+      forward(pr);
       var k = sh.s + ':' + sh.a;
       if (vmem[k]) { setPage(pr, vmem[k]); return; }
       try {
@@ -2528,6 +2533,9 @@
     // screen, dimmed, under a small "loading the tafsir" line; the fresh text takes its place once it settles.
     // Nothing on the mushaf page itself is held back, no size is pinned, and no element is covered except the
     // tafsir panel's own area, which is what the reader is looking at anyway.
+    var hs = document.createElement('style');
+    hs.textContent = '[data-qbhide]{display:none !important}';
+    (document.head || document.documentElement).appendChild(hs);
     var ghost = null, ghostHead = '', lastText = '', sheetWatched = null, sheetMo = null, sheetTmr = 0, sheetBox = null;
     function bgOf(el) {
       var e = el;
