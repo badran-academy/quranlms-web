@@ -47,21 +47,87 @@
  * which is how a printed Arabic page turns.
  */
 (function () {
-  /* ---------- automated sessions are not counted ----------
-   * The app writes one device row (app_install_visits) per install id. A test browser has a fresh storage every
-   * run, so each run looked like a new phone. When the page runs automated (webdriver or a headless user agent)
-   * that write is swallowed here and never leaves the page. */
+  /* ---------- device rows: real version, no automated sessions, academy app counted ----------
+   * The app writes one row per install id and day into app_install_visits. Three rules are applied here, to
+   * that one write only:
+   *  - an automated page (webdriver or a headless user agent) never writes it;
+   *  - the version fields carry what the phone's app reports (AndroidApp.version() gives «name|code»); when the
+   *    app cannot say, the row stores «unknown» and no code, never a made-up number;
+   *  - the academy app (Capacitor shell, no mushaf bridge) writes its own row on every open, once a day, under
+   *    the key the admin card reads; the reader's own write for that shell is dropped so a device is not twice. */
   var AUTOMATED = false;
   try { AUTOMATED = navigator.webdriver === true || /Headless/i.test(navigator.userAgent || ''); } catch (e) {}
-  if (AUTOMATED && typeof window.fetch === 'function') {
-    var realFetch = window.fetch;
+  function bridgeVersion(win) {
+    try {
+      if (win.AndroidApp && typeof win.AndroidApp.version === 'function') {
+        var p = String(win.AndroidApp.version()).split('|');
+        var name = (p[0] || '').trim(), code = parseInt(p[1], 10);
+        if (/^\d+\.\d+/.test(name)) return { version: name, code: isNaN(code) ? null : code };
+      }
+    } catch (e) {}
+    return null;
+  }
+  function isAcademyShell(win) {
+    try {
+      if (new URLSearchParams(win.location.search).get('app') === 'mushaf') return false;
+      if (win.AndroidApp || win.AndroidAudio) return false;
+      return !!(win.Capacitor && win.Capacitor.isNativePlatform && win.Capacitor.isNativePlatform());
+    } catch (e) { return false; }
+  }
+  var VISITS_URL = 'https://cepwwgtnfefljgwmrwma.supabase.co/rest/v1/app_install_visits';
+  var VISITS_KEY = 'sb_publishable_DMd9EaBCYomsCtVw2Xfv7g_u66hJ01q';
+  /* returns the rewritten rows, or null to drop the write */
+  function rewriteVisit(bodyText, win) {
+    var rows;
+    try { rows = JSON.parse(bodyText); } catch (e) { return bodyText; }
+    if (!Array.isArray(rows)) return bodyText;
+    var bv = bridgeVersion(win), academy = isAcademyShell(win);
+    var out = [];
+    rows.forEach(function (r) {
+      if (!r || typeof r !== 'object') { out.push(r); return; }
+      if (academy || r.app === 'academy') return;   /* the academy app's own ping below writes that row */
+      r = Object.assign({}, r);
+      if (bv) { r.version = bv.version; r.version_code = bv.code; }
+      else { r.version = 'unknown'; r.version_code = null; }
+      out.push(r);
+    });
+    return out.length ? JSON.stringify(out) : null;
+  }
+  function academyPing(win, doFetch, store) {
+    try {
+      if (AUTOMATED || !isAcademyShell(win) || win.navigator.onLine === false) return false;
+      var id = store.getItem('qb_academy_id');
+      if (!id) {
+        id = (win.crypto && win.crypto.randomUUID) ? win.crypto.randomUUID() : 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+        store.setItem('qb_academy_id', id);
+      }
+      var day = new Date().toISOString().slice(0, 10);
+      if (store.getItem('qb_academy_ping_day') === day) return false;
+      store.setItem('qb_academy_ping_day', day);
+      doFetch(VISITS_URL, {
+        method: 'POST',
+        headers: { apikey: VISITS_KEY, Authorization: 'Bearer ' + VISITS_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify([{ install_id: id, version: 'unknown', version_code: null, app: 'academy' }]),
+        keepalive: true
+      });
+      return true;
+    } catch (e) { return false; }
+  }
+  var realFetch = typeof window.fetch === 'function' ? window.fetch.bind(window) : null;
+  if (realFetch) {
     window.fetch = function (input, init) {
       try {
         var u = typeof input === 'string' ? input : (input && input.url) || '';
         var m = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
-        if (m === 'POST' && u.indexOf('app_install_visits') >= 0) return Promise.resolve(new Response(null, { status: 204 }));
+        if (m === 'POST' && u.indexOf('app_install_visits') >= 0 && init && typeof init.body === 'string') {
+          if (AUTOMATED) return Promise.resolve(new Response(null, { status: 204 }));
+          var nb = rewriteVisit(init.body, window);
+          if (nb === null) return Promise.resolve(new Response(null, { status: 204 }));
+          init = Object.assign({}, init, { body: nb });
+          return realFetch(input, init);
+        }
       } catch (e) {}
-      return realFetch.apply(this, arguments);
+      return realFetch(input, init);
     };
   }
   var TAG = '[qb-ui]';
@@ -769,19 +835,43 @@
     }
   }
 
+  /* ---------- «في نسخة جديدة من التطبيق»: say which version is installed and which is published ---------- */
+  function patchBanner() {
+    var els = document.querySelectorAll('div');
+    for (var i = 0; i < els.length; i++) {
+      var d = els[i];
+      if (d.children.length) continue;
+      var t = d.textContent || '';
+      var m = t.match(/^في نسخة جديدة من التطبيق \(([\d.]+)\)\./);
+      if (!m) continue;
+      var bv = bridgeVersion(window);
+      if (bv) {
+        d.textContent = 'عندك ' + bv.version + '، المتاح ' + m[1] + '. دوس تحميل النسخة الجديدة.';
+      } else {
+        d.textContent = 'مقدرتش أعرف نسخة تطبيقك الحالية. آخر نسخة منشورة للمصحف: ' + m[1] + '.';
+        var btns = d.parentElement ? d.parentElement.querySelectorAll('button') : [];
+        for (var k = 0; k < btns.length; k++) if ((btns[k].textContent || '').indexOf('تحميل النسخة الجديدة') >= 0) btns[k].parentElement.style.display = 'none';
+        var sib = d.parentElement && d.parentElement.parentElement ? d.parentElement.parentElement.querySelectorAll('button') : [];
+        for (var q = 0; q < sib.length; q++) if ((sib[q].textContent || '').indexOf('تحميل النسخة الجديدة') >= 0) sib[q].parentElement.style.display = 'none';
+      }
+    }
+  }
+
   function boot() {
     if (!document.head.contains(style)) document.head.appendChild(style);
     tick();
     setInterval(tick, 700);
     patchVersion();
     setInterval(patchVersion, 1000);
-    setInterval(function () { try { patchShareCards(); } catch (e) {} }, 1000);
+    setInterval(function () { try { patchShareCards(); patchBanner(); } catch (e) {} }, 1000);
+    setTimeout(function () { try { academyPing(window, realFetch || window.fetch, window.localStorage); } catch (e) {} }, 4000);
     window.addEventListener('resize', tick);
     window.addEventListener('orientationchange', tick);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
   window.__qbRelease = REL;
+  window.__qbTest = { rewriteVisit: rewriteVisit, academyPing: academyPing, isAcademyShell: isAcademyShell, bridgeVersion: bridgeVersion };
   window.__qbDebug = { measureCrop: measureCrop, mcache: mcache, paper: paper, zoom: zoom };
   console.log(TAG, 'loaded');
 })();
