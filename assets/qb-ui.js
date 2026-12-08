@@ -2255,13 +2255,13 @@
 
 
 /* qb-people-count.js — «أولياء الأمور وحسابات الدخول» paints «الكل (0)» before the memberships arrive, so the
- * screen looks empty and the count looks wrong for a second or more on a slow phone. While the list is still
- * empty this shows «الكل (…)» instead of a false zero, and stops touching it as soon as the real count lands
- * (or after 8s, when a zero is the truth). Display only: no query, no write, no change to the list itself. */
+ * screen looks empty and the count looks wrong for a second or more on a slow phone. This hides that one chip
+ * until the person cards are on screen, then lets the app's own number show. It never rewrites the chip's text:
+ * writing text into a React node stops the app updating it. Display only: no query, no write. */
 (function () {
   try {
     var started = Date.now();
-    var RE = /^الكل \((\d+)\)$/;
+    var RE = /^الكل \(/;
     function tick() {
       var over = Date.now() - started > 8000;
       var body = document.body ? (document.body.innerText || '') : '';
@@ -2270,15 +2270,14 @@
       for (var i = 0; i < nodes.length; i++) {
         var el = nodes[i];
         if (el.children.length) continue;
-        var t = (el.textContent || '').trim();
-        var m = RE.exec(t);
-        if (!m) continue;
-        if (m[1] === '0' && !loaded && !over) el.textContent = 'الكل (…)';
+        if (!RE.test((el.textContent || '').trim())) continue;
+        if (loaded || over) { if (el.style.visibility === 'hidden') el.style.visibility = ''; }
+        else if (el.style.visibility !== 'hidden') el.style.visibility = 'hidden';
         return;
       }
     }
-    setInterval(tick, 250);
-    setTimeout(tick, 400);
+    setInterval(tick, 200);
+    setTimeout(tick, 300);
   } catch (e) { try { console.warn('[qb-people-count]', e); } catch (e2) {} }
 })();
 
