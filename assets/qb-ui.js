@@ -790,7 +790,35 @@
       }
     });
   }
-  var qbLockH = 0;
+  /* ---------- «عايزها كأنها صفحة ثابتة بالظبط» ----------
+   * The app lays the page out for the container it finds at render time, so anything that changes the visible
+   * height (keyboard, the top bar, the footer, a resize) re-fits the text. Here the first layout is captured once
+   * and then frozen: the frame keeps that height, the page keeps that layout size, and the only thing that ever
+   * changes afterwards is one transform scale that follows the width. Anything that overlaps simply covers it. */
+  var QB_W0 = 0, QB_H0 = 0, QB_FH = 0, qbLockH = 0;
+  function qbPinPage() {
+    try {
+      var z = zoom(), fr = document.querySelector('[data-frame="1"]');
+      if (!z || !fr) return;
+      var zr = z.getBoundingClientRect();
+      if (!QB_W0) {
+        if (zr.height < 120) return;
+        QB_W0 = Math.round(zr.width);
+        QB_H0 = Math.round(zr.height);
+        QB_FH = Math.round(fr.getBoundingClientRect().height);
+        qbLockH = QB_FH;
+      }
+      fr.style.setProperty('height', QB_FH + 'px', 'important');
+      fr.style.setProperty('bottom', 'auto', 'important');
+      var avail = fr.clientWidth || fr.getBoundingClientRect().width;
+      var sc = avail / QB_W0;
+      if (!(sc > 0.2 && sc < 4)) sc = 1;
+      z.style.setProperty('width', QB_W0 + 'px', 'important');
+      z.style.setProperty('height', QB_H0 + 'px', 'important');
+      z.style.setProperty('transform-origin', '0 0', 'important');
+      z.style.setProperty('transform', 'translate3d(0,0,0) scale(' + sc.toFixed(5) + ')', 'important');
+    } catch (e) {}
+  }
   function qbPageLock(on) {
     try {
       var fr = document.querySelector('[data-frame="1"]');
@@ -939,6 +967,7 @@
     ensureTop();
     buildFoot();
     syncFoot();
+    qbPinPage();
     prefetch();
   }
 
