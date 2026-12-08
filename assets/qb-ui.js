@@ -1,0 +1,349 @@
+/* qb-ui.js - reader chrome for the printed-edition mushaf.
+ * Loaded by index.html after the app. Does three things and touches nothing else:
+ *   1. hides the app's bottom bar (التالية / page number / السابقة / حفظ الصفحة) and lets the page take
+ *      the whole area below the app's own surah/juz bar. The bar's controls stay in the DOM, only
+ *      hidden, so paging and bookmarking keep working.
+ *   2. adds a ••• button at the top left that holds the page number and حفظ الصفحة, so both are still
+ *      reachable with the bar gone.
+ *   3. finger-following paging: dragging sideways moves the page 1:1 with the finger, brings the
+ *      neighbouring page in beside it, and on release either completes the turn (past 35% of the
+ *      width) or springs back.
+ * RTL: the next page comes from the left (drag right), the previous page from the right (drag left),
+ * which is how a printed Arabic page turns.
+ */
+(function () {
+  var TAG = '[qb-ui]';
+  var DRAG_ON = false;     // finger-following paging: staged, switched on once the neighbour preview is exact
+  var DRAG_START = 8;      // px before a press becomes a horizontal drag
+  var COMPLETE_AT = 0.35;  // fraction of the width that completes the turn
+  var ANIM_MS = 180;
+
+  function narrow() { return window.innerWidth <= 560; }
+
+  var style = document.createElement('style');
+  style.id = 'qb-ui-style';
+  style.textContent = [
+    /* 1. the bottom bar goes; the page keeps the space it used */
+    '[data-bar="1"]{display:none !important}',
+    '[data-mushaf]{--bbar:0px !important}',
+    '[data-frame="1"]{inset:3px 0 3px !important}',
+    /* 2. the ••• button and its sheet */
+    '#qb-fab{position:fixed;top:10px;left:10px;z-index:70;width:40px;height:40px;border-radius:50%;',
+    'border:1px solid rgba(107,78,18,.25);background:rgba(143,201,164,.95);color:#fff;font-size:19px;',
+    'font-weight:800;line-height:1;display:flex;align-items:center;justify-content:center;',
+    'box-shadow:0 2px 6px rgba(0,0,0,.18);padding:0;margin:0;cursor:pointer;touch-action:manipulation}',
+    '#qb-fab:active{transform:scale(.96)}',
+    '#qb-sheet{position:fixed;top:56px;left:10px;z-index:71;min-width:210px;padding:10px;border-radius:12px;',
+    'background:#fdf9ec;border:1px solid #c9b98a;box-shadow:0 6px 18px rgba(0,0,0,.22);',
+    'font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:#4a3a12;display:none;direction:rtl}',
+    '#qb-sheet[data-open="1"]{display:block}',
+    '#qb-sheet .qb-row{display:flex;align-items:center;gap:8px;margin:6px 0}',
+    '#qb-sheet .qb-lab{font-size:12px;font-weight:700;opacity:.8;min-width:56px}',
+    '#qb-sheet input{width:76px;height:34px;text-align:center;font-size:17px;font-weight:700;',
+    'border:1px solid #c9b98a;border-radius:8px;background:#fff;color:#4a3a12}',
+    '#qb-sheet button{flex:1;height:38px;border-radius:9px;border:1px solid #c9b98a;background:#f6ecce;',
+    'color:#6b4e12;font-weight:800;font-size:13px;cursor:pointer}',
+    '#qb-sheet .qb-of{font-size:11px;opacity:.75}',
+    /* 3. the drag layer */
+    '[data-zoom="1"][data-qbdrag="1"]{cursor:grabbing}',
+    '[data-zoom="1"]{touch-action:none}'
+  ].join('');
+
+  function host() { return document.querySelector('[data-mushaf="1"]'); }
+  function zoom() { return document.querySelector('[data-zoom="1"]'); }
+  function paper() { var z = zoom(); return z ? z.querySelector('[data-paper]') : null; }
+  function barBtn(label) {
+    var b = document.querySelectorAll('[data-bar="1"] button');
+    for (var i = 0; i < b.length; i++) if ((b[i].textContent || '').indexOf(label) >= 0) return b[i];
+    return null;
+  }
+  function pageInput() { return document.querySelector('input[aria-label="رقم الصفحة"]'); }
+  function curPage() {
+    var i = pageInput();
+    var v = i ? parseInt(String(i.value).replace(/[^\d]/g, ''), 10) : NaN;
+    if (!isNaN(v) && v > 0) return v;
+    var p = paper();
+    var m = p && /p(\d+)\.webp/.exec(p.getAttribute('src') || '');
+    return m ? parseInt(m[1], 10) : NaN;
+  }
+  function pageSrc(n) {
+    var p = paper();
+    if (!p) return '';
+    return (p.getAttribute('src') || '').replace(/p\d+\.webp/, 'p' + String(n).padStart(3, '0') + '.webp');
+  }
+
+  /* ---------- the ••• sheet ---------- */
+  function buildSheet() {
+    if (document.getElementById('qb-fab')) return;
+    var fab = document.createElement('button');
+    fab.id = 'qb-fab';
+    fab.type = 'button';
+    fab.setAttribute('aria-label', 'القائمة');
+    fab.textContent = '•••';
+    var sheet = document.createElement('div');
+    sheet.id = 'qb-sheet';
+    sheet.setAttribute('role', 'dialog');
+    sheet.innerHTML =
+      '<div class="qb-row"><span class="qb-lab">الصفحة</span>' +
+      '<input id="qb-page" inputmode="numeric" pattern="[0-9]*" aria-label="رقم الصفحة">' +
+      '<span class="qb-of" id="qb-of"></span></div>' +
+      '<div class="qb-row"><button type="button" id="qb-bm">🔖 حفظ الصفحة</button></div>';
+    document.body.appendChild(fab);
+    document.body.appendChild(sheet);
+    fab.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var open = sheet.getAttribute('data-open') === '1';
+      sheet.setAttribute('data-open', open ? '0' : '1');
+      if (!open) syncSheet();
+    });
+    document.addEventListener('click', function (e) {
+      if (sheet.getAttribute('data-open') !== '1') return;
+      if (e.target === fab || sheet.contains(e.target)) return;
+      sheet.setAttribute('data-open', '0');
+    });
+    document.getElementById('qb-bm').addEventListener('click', function () {
+      var b = barBtn('حفظ الصفحة') || document.querySelector('[data-bar="1"][aria-label="حفظ الصفحة"]');
+      if (b) b.click();
+      else console.warn(TAG, 'bookmark control not found');
+    });
+    var inp = document.getElementById('qb-page');
+    function go() {
+      var n = parseInt(String(inp.value).replace(/[^\d]/g, ''), 10);
+      if (isNaN(n) || n < 1) return;
+      var i = pageInput();
+      if (!i) return;
+      i.value = String(n);
+      i.dispatchEvent(new Event('input', { bubbles: true }));
+      i.dispatchEvent(new Event('change', { bubbles: true }));
+      i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+      i.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+      i.blur();
+    }
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+    inp.addEventListener('change', go);
+    syncSheet();
+  }
+  function syncSheet() {
+    var inp = document.getElementById('qb-page');
+    if (!inp) return;
+    var p = curPage();
+    if (document.activeElement !== inp && !isNaN(p)) inp.value = String(p);
+    var of = document.getElementById('qb-of');
+    if (of) {
+      var t = document.querySelector('[data-bar="1"] div[style*="font-size: 11px"]');
+      of.textContent = t ? (t.textContent || '').trim() : '';
+    }
+  }
+
+  /* ---------- finger-following paging ----------
+   * The page image is larger than the crop window (the crop is a box inside the scan), so translating the
+   * image itself would slide its margin, ornaments and all, into view. Instead the drag builds its own
+   * window: a clipped div the size of the crop rect, holding a copy of the current page and a copy of the
+   * neighbouring page beside it, and moves those two 1:1 with the finger. The real page is hidden while
+   * the window is up and restored on release.
+   */
+  var drag = null;
+  function rectOf(z) {
+    var cp = z.style.clipPath || '';
+    var m = /inset\(([\d.]+)px ([\d.]+)px ([\d.]+)px ([\d.]+)px\)/.exec(cp);
+    var W = z.clientWidth, H = z.clientHeight;
+    if (!m) return { x: 0, y: 0, w: W, h: H };
+    var t = +m[1], r = +m[2], b = +m[3], l = +m[4];
+    var w = W - l - r, h = H - t - b;
+    if (!(w > 0 && h > 0)) return { x: 0, y: 0, w: W, h: H };
+    return { x: l, y: t, w: w, h: h };
+  }
+  function stageImg(p, r, src, off) {
+    var g = document.createElement('img');
+    g.src = src;
+    g.setAttribute('data-qbslide', '1');
+    g.style.cssText = 'position:absolute;object-fit:fill;max-width:none;max-height:none;background:#fff;' +
+      'left:' + ((parseFloat(p.style.left) || 0) - r.x + off) + 'px;' +
+      'top:' + ((parseFloat(p.style.top) || 0) - r.y) + 'px;' +
+      'width:' + (p.style.width || '0') + ';height:' + (p.style.height || '0');
+    return g;
+  }
+  function buildStage(dir) {
+    var z = zoom(), p = paper();
+    if (!z || !p) return null;
+    var r = rectOf(z);
+    var zb = z.getBoundingClientRect();
+    var st = document.createElement('div');
+    st.setAttribute('data-qbstage', '1');
+    // fixed to the viewport rather than parented to the page host: the fit re-hides every child of the
+    // host on each tick, which would blank the drag window mid-gesture.
+    st.style.cssText = 'position:fixed;overflow:hidden;pointer-events:none;z-index:65;background:#fff;' +
+      'left:' + (zb.left + r.x) + 'px;top:' + (zb.top + r.y) + 'px;width:' + r.w + 'px;height:' + r.h + 'px';
+    var cur = stageImg(p, r, p.getAttribute('src'), 0);
+    var nb = stageImg(p, r, dir > 0 ? drag.m.srcNext : drag.m.srcPrev, dir > 0 ? -r.w : r.w);
+    placeNb(nb, dir);
+    st.appendChild(nb);
+    st.appendChild(cur);
+    // carry the fit's paper-coloured side masks across, so a hair of the margin ornament stays hidden
+    var mk = z.querySelectorAll('[data-qbmask]');
+    for (var i = 0; i < mk.length; i++) {
+      var c = document.createElement('div');
+      c.style.cssText = 'position:absolute;background:#fff;pointer-events:none;z-index:2;' +
+        'left:' + ((parseFloat(mk[i].style.left) || 0) - r.x) + 'px;' +
+        'top:' + ((parseFloat(mk[i].style.top) || 0) - r.y) + 'px;' +
+        'width:' + mk[i].style.width + ';height:' + mk[i].style.height;
+      st.appendChild(c);
+    }
+    document.body.appendChild(st);
+    return { el: st, cur: cur, nb: nb, rect: r };
+  }
+  /* The printed frame sits at a different offset inside the scan on some pages, so the neighbouring page
+   * has to be cropped with its own box; otherwise its margin and hizb ornament slide into the drag window. */
+  function placeNb(nb, dir) {
+    if (!drag || !drag.stage || !nb) return;
+    var p = paper(), src = nb.getAttribute('src');
+    if (!p) return;
+    var cur = mcache[p.getAttribute('src') || ''];
+    measureCrop(src, function (m) {
+      if (!drag || !drag.stage || drag.stage.nb !== nb) return;
+      var s = cur ? (parseFloat(p.style.width) || 0) / cur.w : (parseFloat(p.style.width) || 0) / ((m && m.w) || 320);
+      if (!isFinite(s) || !s) return;
+      var off = dir > 0 ? -drag.stage.rect.w : drag.stage.rect.w;
+      if (m) {
+        nb.style.left = (off - m.l * s) + 'px';
+        nb.style.top = (-m.t * s) + 'px';
+        nb.style.width = (m.w * s) + 'px';
+        nb.style.height = (m.h * s) + 'px';
+      }
+    });
+  }
+  function clearDrag() {
+    if (!drag) return;
+    if (drag.stage && drag.stage.el.parentNode) drag.stage.el.parentNode.removeChild(drag.stage.el);
+    var p = paper();
+    if (p) { p.style.visibility = ''; p.style.transition = ''; }
+    var z = zoom();
+    if (z) z.removeAttribute('data-qbdrag');
+    drag = null;
+  }
+  function slideTo(dx) {
+    if (!drag || !drag.stage) return;
+    drag.stage.cur.style.transform = 'translateX(' + dx + 'px)';
+    drag.stage.nb.style.transform = 'translateX(' + dx + 'px)';
+  }
+  function beginDrag(e) {
+    var z = zoom(), p = paper();
+    if (!z || !p) return false;
+    var page = curPage();
+    if (isNaN(page)) return false;
+    var src = p.getAttribute('src') || '';
+    drag = {
+      x0: e.clientX, y0: e.clientY, active: false, dir: 0, width: z.clientWidth, stage: null,
+      m: {
+        srcNext: src.replace(/p\d+\.webp/, 'p' + String(page + 1).padStart(3, '0') + '.webp'),
+        srcPrev: src.replace(/p\d+\.webp/, 'p' + String(page - 1).padStart(3, '0') + '.webp')
+      }
+    };
+    z.setAttribute('data-qbdrag', '1');
+    return true;
+  }
+  function onDown(e) {
+    if (!DRAG_ON) return;
+    if (!narrow()) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    var sheet = document.getElementById('qb-sheet');
+    if (sheet && sheet.getAttribute('data-open') === '1') return;
+    if (drag && drag.active) return;
+    clearDrag();
+    beginDrag(e);
+  }
+  function onMove(e) {
+    if (!drag) return;
+    var dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (!drag.active) {
+      if (Math.abs(dx) < DRAG_START && Math.abs(dy) < DRAG_START) return;
+      if (Math.abs(dx) <= Math.abs(dy) * 1.2) { clearDrag(); return; }  // vertical: leave it to the app
+      drag.active = true;
+      drag.dir = dx > 0 ? 1 : -1;
+      drag.stage = buildStage(drag.dir);
+      var p = paper();
+      if (drag.stage) { p.style.visibility = 'hidden'; placeNb(drag.stage.nb, drag.dir); }
+      try { zoom().setPointerCapture(e.pointerId); } catch (err) {}
+    }
+    drag.dir = dx > 0 ? 1 : -1;  // drag right -> next page from the left (RTL), drag left -> previous
+    if (drag.stage && drag.stage.nb.getAttribute('src').indexOf(drag.dir > 0 ? drag.m.srcNext : drag.m.srcPrev) < 0) {
+      drag.stage.nb.src = drag.dir > 0 ? drag.m.srcNext : drag.m.srcPrev;
+      placeNb(drag.stage.nb, drag.dir);
+    }
+    slideTo(dx);
+    if (e.cancelable) e.preventDefault();
+  }
+  function finish(complete) {
+    if (!drag || !drag.stage) { clearDrag(); return; }
+    var w = drag.stage.rect.w;
+    var dx = complete ? (drag.dir > 0 ? w : -w) : 0;
+    drag.stage.cur.style.transition = 'transform ' + ANIM_MS + 'ms ease-out';
+    drag.stage.nb.style.transition = 'transform ' + ANIM_MS + 'ms ease-out';
+    slideTo(dx);
+    var dir = drag.dir;
+    setTimeout(function () {
+      clearDrag();
+      if (complete) {
+        var b = dir > 0 ? barBtn('التالية') : barBtn('السابقة');
+        if (b) b.click();
+      }
+    }, ANIM_MS + 20);
+  }
+  function onUp(e) {
+    if (!drag) return;
+    if (!drag.active) { clearDrag(); return; }
+    var dx = e.clientX - drag.x0;
+    finish(Math.abs(dx) >= drag.stage.rect.w * COMPLETE_AT);
+  }
+  function onCancel() { if (drag && drag.active) finish(false); else clearDrag(); }
+
+  function bind() {
+    var h = host();
+    if (!h) return false;
+    if (h.getAttribute('data-qbui') === '1') return true;
+    h.setAttribute('data-qbui', '1');
+    h.addEventListener('pointerdown', onDown, { passive: true });
+    h.addEventListener('pointermove', onMove, { passive: false });
+    h.addEventListener('pointerup', onUp, { passive: true });
+    h.addEventListener('pointercancel', onCancel, { passive: true });
+    return true;
+  }
+
+  var prefetched = '';
+  function prefetch() {
+    var p = paper();
+    if (!p) return;
+    var src = p.getAttribute('src') || '';
+    if (!src || src === prefetched) return;
+    prefetched = src;
+    var page = curPage();
+    if (isNaN(page)) return;
+    [page - 1, page + 1].forEach(function (n) {
+      if (n < 1) return;
+      var u = src.replace(/p\d+\.webp/, 'p' + String(n).padStart(3, '0') + '.webp');
+      measureCrop(u, function () {});
+      var im = new Image(); im.src = u;
+    });
+  }
+  function tick() {
+    if (!document.getElementById('qb-ui-style')) document.head.appendChild(style);
+    var h = host();
+    if (!h) return;
+    bind();
+    if (!narrow()) { clearDrag(); return; }
+    buildSheet();
+    syncSheet();
+    prefetch();
+  }
+  function boot() {
+    if (!document.head.contains(style)) document.head.appendChild(style);
+    tick();
+    setInterval(tick, 700);
+    window.addEventListener('resize', tick);
+    window.addEventListener('orientationchange', tick);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+  window.__qbDebug = { measureCrop: measureCrop, mcache: mcache, paper: paper, zoom: zoom };
+  console.log(TAG, 'loaded');
+})();
