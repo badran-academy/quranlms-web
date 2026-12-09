@@ -119,6 +119,9 @@
           document.body.style.background = '#f3eee4';
         }catch(e){}
       })();
+      /* Never let a saved copy of sw.js hide a new version: a phone that opens once should get the newest shell
+         on that same open, not two opens later. */
+      try{ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(function(){}); }catch(e){}
     </script>
 </body>
 </html>
