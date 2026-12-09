@@ -117,6 +117,10 @@
           var sp = document.getElementById('splash');
           if (sp) sp.style.display = 'none';
           document.body.style.background = '#f3eee4';
+          /* Second start screen: the mushaf page itself shows a green «مصحف بدران» screen for 2 seconds after
+             mount. Inside the app the native splash already covered the start, so mark it as seen and go
+             straight to the mushaf. The browser (Shaimaa's web build) keeps its splash unchanged. */
+          try{ sessionStorage.setItem('splash_done','1'); }catch(e2){}
         }catch(e){}
       })();
       /* Never let a saved copy of sw.js hide a new version: a phone that opens once should get the newest shell
