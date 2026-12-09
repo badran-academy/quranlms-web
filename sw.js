@@ -1,16 +1,34 @@
 // Offline-friendly cache: hashed static files are cached forever (fast repeat loads on a weak connection).
 // The page shell is served from the saved copy and refreshed in the background. Database data is never cached.
 // Shell and hashed bundles are cached separately, so an app update only drops the tiny shell and keeps the big unchanged bundles (see main.jsx).
-const SHELL = 'qlms-shell-v125'
-const ASSETS = 'qlms-assets-v125'
+const SHELL = 'qlms-shell-v126'
+const ASSETS = 'qlms-assets-v126'
 // Printed edition page images: kept in their own cache so an app update never wipes a downloaded edition.
 const PAPER = 'qb-paper-v1'
 // Save the page shell at install, so a later open never has to wait for the network (slow LTE used to end on the "no connection" screen).
+// A version must be fully usable offline the moment it is installed: the phone may close the app before
+// it opens a page again, and the bundles are new filenames (a renamed chunk is a cache miss), so cache the
+// whole app here instead of only what happens to get used.
+const timed = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), ms))])
+const precacheAll = async () => {
+  const base = self.registration.scope
+  const c = await caches.open(SHELL)
+  const a = await caches.open(ASSETS)
+  const urls = new Set([base + 'manifest.webmanifest', base + 'icon-192.png', base + 'icon.svg', base + 'mushaf-logo.png'])
+  let shell = ''
+  for (const u of [base, base + '?app=mushaf']) {
+    try {
+      let r = await c.match(u)
+      if (!r) { r = await timed(fetch(u, { cache: 'no-store' }), 20000); if (!r.ok) continue; await c.put(u, r.clone()) }
+      shell += await r.text()
+    } catch { /* offline: next install */ }
+  }
+  for (const m of shell.matchAll(/assets\/[A-Za-z0-9_.-]+\.(?:js|css)(?:\?[^"'\s>]*)?/g)) urls.add(new URL(m[0], base).href)
+  try { const j = await timed(fetch(base + 'assets-list.json', { cache: 'no-store' }), 20000); if (j.ok) for (const f of await j.json()) urls.add(new URL(f, base).href) } catch { /* offline: next install */ }
+  for (const u of urls) { try { if (!(await a.match(u))) { const r = await timed(fetch(u), 25000); if (r.ok) await a.put(u, r) } } catch { /* offline: next install */ } }
+}
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then(async (c) => {
-    const base = self.registration.scope
-    for (const u of [base, base + '?app=mushaf']) { try { if (!(await c.match(u))) { const r = await fetch(u, { cache: 'no-store' }); if (r.ok) await c.put(u, r) } } catch { /* offline: next install */ } }
-  }).catch(() => {}))
+  e.waitUntil(precacheAll().catch(() => {}))
   self.skipWaiting()
 })
 self.addEventListener('activate', (e) => e.waitUntil(
