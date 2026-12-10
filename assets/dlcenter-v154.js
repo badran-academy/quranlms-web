@@ -1,1 +1,1 @@
-export{n as DownloadBody,r as dlAyahs}from"./mushaf-fit-v154.js";
+export{n as DownloadBody,r as dlAyahs}from"./mushaf-fit-v155.js";
