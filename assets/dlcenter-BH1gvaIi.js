@@ -1,0 +1,1 @@
+export{n as DownloadBody,r as dlAyahs}from"./mushaf-m5qknfKe.js";
