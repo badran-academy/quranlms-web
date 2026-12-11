@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>تأكيد الحساب — أكاديمية بدران</title>
+<style>
+  :root{--bg:#f3eee4;--ink:#14532d;--muted:#3f3f46;--line:#d9d2bf;--pri:#15803d;--bad:#b91c1c;--ok:#15803d}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px 18px;max-width:420px;width:100%}
+  h1{font-size:20px;margin:0 0 10px}
+  p{font-size:15px;line-height:1.7;color:var(--muted);margin:0 0 14px}
+  .phone{font-weight:700;color:var(--ink);direction:ltr;display:inline-block}
+  label{display:block;font-size:14px;margin:14px 0 6px;color:var(--ink)}
+  input{width:100%;font:inherit;font-size:22px;letter-spacing:8px;text-align:center;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+  button{width:100%;font:inherit;font-size:17px;padding:13px;border:0;border-radius:12px;background:var(--pri);color:#fff;margin-top:14px;cursor:pointer}
+  button[disabled]{opacity:.6}
+  .msg{margin-top:14px;font-size:15px;line-height:1.7;padding:10px 12px;border-radius:10px;display:none}
+  .msg.bad{display:block;background:#fef2f2;color:var(--bad);border:1px solid #fecaca}
+  .msg.ok{display:block;background:#f0fdf4;color:var(--ok);border:1px solid #bbf7d0}
+  a.back{display:block;text-align:center;margin-top:14px;color:var(--pri);font-size:15px}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1 id="title">تأكيد الحساب</h1>
+  <p id="lead">حسابك اتحفظ ومستني التأكيد. هنبعتلك كود من ٦ أرقام على واتساب على الرقم <span class="phone" id="phone">—</span>. لو الكود ما وصلكش، كلم الأكاديمية وهيتبعتلك تاني.</p>
+  <form id="f" autocomplete="off">
+    <label for="code">اكتب الكود اللي وصلك</label>
+    <input id="code" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code">
+    <button id="go" type="submit">تأكيد</button>
+  </form>
+  <div class="msg" id="msg"></div>
+  <a class="back" href="./">رجوع للتطبيق</a>
+</div>
+<script>
+(function(){
+  var SB='https://cepwwgtnfefljgwmrwma.supabase.co';
+  var KEY='sb_publishable_DMd9EaBCYomsCtVw2Xfv7g_u66hJ01q';
+  var q=new URLSearchParams(location.search);
+  var slug=q.get('slug')||'', phone=q.get('phone')||'';
+  var elPhone=document.getElementById('phone'), msg=document.getElementById('msg'), btn=document.getElementById('go'), input=document.getElementById('code');
+  if(phone) elPhone.textContent=phone;
+  function show(kind,text){ msg.className='msg '+kind; msg.textContent=text; }
+  var T={
+    bad_code:'الكود مش صح. اتأكد من آخر رسالة وصلك وجرب تاني.',
+    expired:'الكود ده انتهت مدته. اطلب من الأكاديمية كود جديد.',
+    too_many:'جربت كتير غلط. اطلب من الأكاديمية كود جديد.',
+    no_pending:'مفيش طلب مستني تأكيد للرقم ده. ابعت التسجيل تاني من اللينك.',
+    unknown_academy:'اللينك مش صحيح.',
+    server:'حصلت مشكلة. حاول تاني بعد شوية.'
+  };
+  document.getElementById('f').addEventListener('submit',function(ev){
+    ev.preventDefault();
+    var code=(input.value||'').replace(/\D/g,'');
+    if(code.length!==6){ show('bad','اكتب الـ٦ أرقام كلهم.'); return; }
+    btn.disabled=true; btn.textContent='بنأكد...';
+    fetch(SB+'/rest/v1/rpc/verify_signup_code',{method:'POST',headers:{'Content-Type':'application/json','apikey':KEY,'Authorization':'Bearer '+KEY},body:JSON.stringify({p_slug:slug,p_phone:phone,p_code:code})})
+      .then(function(r){return r.json()})
+      .then(function(d){
+        if(d&&d.ok){ show('ok','تم التفعيل ✅ حسابك شغال، تقدر تدخل التطبيق وتعمل تسجيل دخول بالرقم وكلمة السر.'); document.getElementById('f').style.display='none'; document.getElementById('lead').textContent='حسابك اتفعّل.'; document.getElementById('title').textContent='تم التأكيد'; btn.disabled=false; return; }
+        var e=(d&&d.error)||'server';
+        show('bad', T[e]||T.server);
+        if(e==='bad_code'){ input.value=''; input.focus(); }
+        btn.disabled=false; btn.textContent='تأكيد';
+      })
+      .catch(function(){ show('bad',T.server); btn.disabled=false; btn.textContent='تأكيد'; });
+  });
+})();
+</script>
+</body>
+</html>
