@@ -5,32 +5,30 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>استرجاع نسخة احتياطية — أكاديمية بدران</title>
 <style>
-  :root{--bg:#f3eee4;--ink:#14532d;--muted:#3f3f46;--line:#d9d2bf;--pri:#15803d;--bad:#b91c1c;--ok:#15803d}
+  :root{--bg:#f3eee4;--ink:#14532d;--muted:#3f3f46;--line:#d9d2bf;--pri:#15803d;--bad:#b91c1c}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;padding:18px}
   .wrap{max-width:760px;margin:0 auto}
   .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 16px;margin-bottom:14px}
   h1{font-size:20px;margin:0 0 8px}
-  h2{font-size:16px;margin:0 0 8px}
   p{font-size:15px;line-height:1.75;color:var(--muted);margin:0 0 10px}
-  .merge{border:1px solid #bbf7d0;background:#f0fdf4;color:#14532d;border-radius:12px;padding:10px 12px;font-size:14.5px;line-height:1.7;margin-bottom:10px}
-  .merge b{color:#15803d}
-  .note{font-size:13.5px;color:#6b4e00;background:#fff4d6;border:1px solid #f0dfae;border-radius:12px;padding:9px 12px;line-height:1.7}
-  input[type=file]{width:100%;font:inherit;font-size:14px;padding:10px;border:1px dashed var(--line);border-radius:12px;background:#fff}
+  .merge{border:1px solid #bbf7d0;background:#f0fdf4;border-radius:12px;padding:10px 12px;font-size:14.5px;line-height:1.7;margin-bottom:10px}
+  input[type=file],select{width:100%;font:inherit;font-size:14px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+  label{display:block;font-size:14px;margin:12px 0 6px;color:var(--ink);font-weight:600}
   button{font:inherit;font-size:16px;padding:12px 18px;border:0;border-radius:12px;background:var(--pri);color:#fff;cursor:pointer}
   button[disabled]{opacity:.55;cursor:default}
   button.sec{background:#fff;color:var(--pri);border:1px solid var(--pri)}
   table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px}
-  th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:right}
+  th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:right;vertical-align:top}
   th{color:var(--muted);font-weight:600}
   .msg{margin-top:12px;font-size:14.5px;line-height:1.7;padding:10px 12px;border-radius:10px;display:none}
   .msg.bad{display:block;background:#fef2f2;color:var(--bad);border:1px solid #fecaca}
-  .msg.ok{display:block;background:#f0fdf4;color:var(--ok);border:1px solid #bbf7d0}
+  .msg.ok{display:block;background:#f0fdf4;color:var(--pri);border:1px solid #bbf7d0}
   .msg.info{display:block;background:#f8fafc;color:var(--muted);border:1px solid var(--line)}
-  pre{white-space:pre-wrap;direction:ltr;text-align:left;font-size:12px;max-height:260px;overflow:auto;background:#fafaf9;border:1px solid var(--line);border-radius:10px;padding:8px}
+  pre{white-space:pre-wrap;direction:ltr;text-align:left;font-size:12px;max-height:260px;overflow:auto;background:#fafaf9;border:1px solid var(--line);border-radius:10px;padding:8px;margin:0}
   a.back{display:inline-block;margin-top:6px;color:var(--pri);font-size:15px;text-decoration:none}
   .muted{color:var(--muted)}
-  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
 </style>
 </head>
 <body>
@@ -41,11 +39,18 @@
       <b>الوضع: دمج.</b> الاسترجاع بيضيف السجلات الناقصة بس. مش بيمسح أي حاجة موجودة ومش بيعدّل أي سجل موجود.
       <br><span class="muted">الاستبدال الكامل (مسح الموجود واستبداله) مش متاح في النسخة دي.</span>
     </div>
-    <p id="acad" class="muted">بجيب بيانات الحساب…</p>
-    <p>اختار ملفات النسخة الاحتياطية (CSV). الملفات اللي نزلت من صفحة «نسخة احتياطية» اسمها بيبدأ بـ <span dir="ltr">backup-</span> وجوه اسم الجدول.</p>
-    <input id="files" type="file" accept=".csv,text/csv" multiple>
+
+    <label for="acad">الأكاديمية اللي هتسترجع فيها</label>
+    <select id="acad" disabled><option>بجيب بيانات الحساب…</option></select>
+    <p class="muted" style="margin-top:6px">الملفات لازم تكون من نفس الأكاديمية دي. أي ملف من أكاديمية تانية بيترفض.</p>
+
+    <label for="files">ملفات النسخة الاحتياطية (CSV)</label>
+    <input id="files" type="file" accept=".csv,text/csv" multiple disabled>
+    <p class="muted" style="margin-top:6px">ملفات صفحة «نسخة احتياطية» اسمها بيبدأ بـ <span dir="ltr">backup-</span> وجوه اسم الجدول.</p>
+
     <div id="preview"></div>
-    <div class="row" style="margin-top:12px">
+
+    <div class="row">
       <button id="go" disabled>ابدأ الدمج</button>
       <button id="clear" class="sec" disabled>امسح الاختيار</button>
     </div>
@@ -58,14 +63,15 @@
 (function(){
   var SB='https://cepwwgtnfefljgwmrwma.supabase.co';
   var KEY='sb_publishable_DMd9EaBCYomsCtVw2Xfv7g_u66hJ01q';
-  var ORDER=['academies','students','memberships','profiles','private_contacts','student_guardians','student_contacts','guardian_consents','sessions','session_students','session_occurrences','session_types','records','attendance','delivered_classes','daily_sheet','payments','invoices','student_fees','teacher_rates','teacher_pay_terms','staff_pay','payroll_adjustments','expenses','memorization_progress','student_plans','plan_notes','exams','homework','tracks','student_class_balance','waiting_list','registration_requests','registration_contacts','holidays','certificates','messages','message_reactions','announcements','announcement_receipts','staff_notes','staff_profiles','trial_sessions','student_transfers','student_status_history','student_teacher_history','teacher_availability','cancel_reasons','fee_reminder_log','reminder_log','suggestions','attachments','edit_log','notifications','data_deletion_requests'];
+  // Same list as the server-side allowlist inside restore_merge. The server is the authority;
+  // this copy only decides what the page offers.
+  var ALLOW=['students','memberships','profiles','private_contacts','student_guardians','student_contacts','guardian_consents','sessions','session_students','session_occurrences','session_types','records','attendance','delivered_classes','daily_sheet','payments','invoices','student_fees','teacher_rates','teacher_pay_terms','staff_pay','payroll_adjustments','expenses','memorization_progress','student_plans','plan_notes','exams','homework','tracks','student_class_balance','waiting_list','registration_requests','registration_contacts','holidays','certificates','messages','message_reactions','announcements','announcement_receipts','staff_notes','staff_profiles','trial_sessions','student_transfers','student_status_history','student_teacher_history','teacher_availability','cancel_reasons','fee_reminder_log','reminder_log','suggestions','attachments','edit_log','notifications','data_deletion_requests'];
   var $=function(id){return document.getElementById(id)};
-  var token=null, uid=null, academy=null, parsed={}, plan=[], busy=false;
+  var token=null, uid=null, memberships=[], academy=null, parsed={}, plan=[], busy=false;
 
   function msg(kind,text){var m=$('msg');m.className='msg '+(kind||'info');m.textContent=text}
-  function jw(t){ // decode jwt payload
-    try{var p=t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(decodeURIComponent(escape(atob(p))))}catch(e){return null}
-  }
+  function el(tag,text,cls){var e=document.createElement(tag);if(text!=null)e.textContent=String(text);if(cls)e.className=cls;return e}
+  function jw(t){try{var p=t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(decodeURIComponent(escape(atob(p))))}catch(e){return null}}
   function readToken(){
     try{
       var raw=localStorage.getItem('sb-cepwwgtnfefljgwmrwma-auth-token');
@@ -90,7 +96,7 @@
     });
   }
 
-  // ---- CSV ----
+  // ---- CSV parsing (data only; nothing from the file is ever inserted as markup) ----
   function parseCSV(text){
     if(text.charCodeAt(0)===0xFEFF) text=text.slice(1);
     var rows=[],row=[],cell='',q=false,i=0;
@@ -123,8 +129,8 @@
   }
 
   function onFiles(ev){
-    var fl=ev.target.files; parsed={};
-    if(!fl||!fl.length){ reset(); return }
+    var fl=ev.target.files; parsed={}; plan=[];
+    if(!fl||!fl.length){ reset(false); return }
     var jobs=[],unknown=[];
     for(var i=0;i<fl.length;i++){
       (function(f){
@@ -137,7 +143,7 @@
           var data=rows.slice(1).filter(function(r){return r.length>1||(r.length===1&&r[0]!=='')}).map(function(r){
             var o={}; head.forEach(function(h,ix){ o[h]=coerce(r[ix]===undefined?'':r[ix]) }); return o;
           });
-          parsed[tb]={head:head,rows:data};
+          parsed[tb]={head:head,rows:data,file:f.name};
         }));
       })(fl[i]);
     }
@@ -162,101 +168,139 @@
   }
 
   function buildPreview(){
-    plan=[]; var host=$('preview'); host.innerHTML='';
+    plan=[]; var host=$('preview'); while(host.firstChild) host.removeChild(host.firstChild);
     var tables=Object.keys(parsed);
-    if(!tables.length){ $('go').disabled=true; $('clear').disabled=true; return }
-    var ordered=ORDER.filter(function(t){return parsed[t]}).concat(tables.filter(function(t){return ORDER.indexOf(t)<0}));
-    var skippedNoId=[];
-    var work=ordered.map(function(tb){
+    $('clear').disabled = tables.length===0;
+    $('go').disabled = true;
+    if(!tables.length) return Promise.resolve();
+
+    var refused=[], skippedNoId=[], work=[];
+    tables.forEach(function(tb){
       var p=parsed[tb];
-      if(p.head.indexOf('id')<0){ skippedNoId.push(tb); return Promise.resolve() }
+      if(ALLOW.indexOf(tb)<0){ refused.push([tb,'الجدول ده مش من جداول النسخة الاحتياطية']); return }
+      if(p.head.indexOf('id')<0){ skippedNoId.push(tb); return }
+      var foreign=p.rows.filter(function(r){return r.academy_id!=null && r.academy_id!==academy}).length;
+      if(foreign){ refused.push([tb,'فيه '+foreign+' سجل من أكاديمية تانية']); return }
       var ids=p.rows.map(function(r){return r.id}).filter(function(x){return x!=null});
-      return existingIds(tb,ids).then(function(ex){
+      work.push(existingIds(tb,ids).then(function(ex){
         var add=p.rows.filter(function(r){return r.id!=null && !ex[r.id]});
         plan.push({table:tb,rows:p.rows.length,existing:p.rows.length-add.length,toAdd:add.length,insert:add});
-      });
+      }).catch(function(e){ refused.push([tb,'مش عارف أقرا الموجود: '+e.message]) }));
     });
+
     return Promise.all(work).then(function(){
       var total=plan.reduce(function(s,x){return s+x.toAdd},0);
-      var h='<table><thead><tr><th>الجدول</th><th>صفوف في الملف</th><th>موجود مسبقاً</th><th>هيتضاف</th></tr></thead><tbody>';
-      plan.forEach(function(x){ h+='<tr><td dir="ltr" style="text-align:right">'+x.table+'</td><td>'+x.rows+'</td><td>'+x.existing+'</td><td><b>'+x.toAdd+'</b></td></tr>' });
-      h+='</tbody></table>';
-      if(skippedNoId.length) h+='<p class="muted" style="margin-top:8px">جداول بدون عمود <span dir="ltr">id</span> ومش هتتسترجع: '+skippedNoId.join('، ')+'</p>';
-      host.innerHTML=h;
+      var t=el('table'), hr=el('tr');
+      ['الجدول','صفوف في الملف','موجود مسبقاً','هيتضاف'].forEach(function(h){hr.appendChild(el('th',h))});
+      t.appendChild(hr);
+      plan.forEach(function(x){
+        var tr=el('tr');
+        var c1=el('td',x.table); c1.setAttribute('dir','ltr'); c1.style.textAlign='right';
+        tr.appendChild(c1); tr.appendChild(el('td',x.rows)); tr.appendChild(el('td',x.existing));
+        var c4=el('td',x.toAdd); c4.style.fontWeight='700'; tr.appendChild(c4);
+        t.appendChild(tr);
+      });
+      host.appendChild(t);
+
+      refused.forEach(function(r){
+        var d=el('p','مش هيترجع: '+r[0]+' — '+r[1],'muted');
+        d.setAttribute('dir','rtl'); host.appendChild(d);
+      });
+      if(skippedNoId.length) host.appendChild(el('p','جداول بدون عمود id ومش هتتسترجع: '+skippedNoId.join('، '),'muted'));
+
       $('go').disabled = total===0 || busy;
-      $('clear').disabled = false;
-      if(total===0) msg('info','مفيش أي سجل جديد يتضاف. كل اللي في الملفات موجود عندك بالفعل.');
+      if(total===0) msg('info','مفيش أي سجل جديد يتضاف من الملفات المقبولة.');
       else msg('info','هيتضاف '+total+' سجل. مفيش حاجة هتتمسح ومفيش حاجة موجودة هتتغير.');
-    }).catch(function(e){ msg('bad','مش عارف أقرا الموجود في الداتابيز: '+e.message) });
+    }).catch(function(e){ msg('bad','حصلت مشكلة في المعاينة: '+e.message) });
   }
 
-  function insertRows(table,rows){
-    var batches=[];
+  function mergeTable(table,rows){
+    var batches=[], added=0, skipped=0, errors=[];
     for(var i=0;i<rows.length;i+=50) batches.push(rows.slice(i,i+50));
-    var added=0, failed=[];
     return batches.reduce(function(p,b){
       return p.then(function(){
-        return api(table,{method:'POST',prefer:'return=minimal',body:JSON.stringify(b)}).then(function(){added+=b.length})
-        .catch(function(){
-          // isolate: try one by one
-          return b.reduce(function(q,row){
-            return q.then(function(){
-              return api(table,{method:'POST',prefer:'return=minimal',body:JSON.stringify([row])}).then(function(){added++})
-              .catch(function(e){failed.push({id:row.id,error:e.message})});
-            });
-          },Promise.resolve());
-        });
+        return api('rpc/restore_merge',{method:'POST',body:JSON.stringify({p_academy:academy,p_table:table,p_rows:b})})
+        .then(function(res){ added+=res.added||0; skipped+=res.skipped||0 })
+        .catch(function(e){ errors.push(e.message) });
       });
-    },Promise.resolve()).then(function(){return {added:added,failed:failed}});
+    },Promise.resolve()).then(function(){return {added:added,skipped:skipped,errors:errors}});
   }
 
   function runMerge(){
-    if(busy) return; busy=true; $('go').disabled=true; $('clear').disabled=true;
-    var lines=[], totalAdd=0, totalFail=0;
+    if(busy||!academy) return; busy=true; $('go').disabled=true; $('clear').disabled=true;
+    var lines=[], totalAdd=0, totalErr=0;
     msg('info','بيدمج… سيب الصفحة مفتوحة.');
     var chain=Promise.resolve();
     plan.forEach(function(x){
-      if(!x.toAdd) { lines.push(x.table+': 0 (كله موجود)'); return }
+      if(!x.toAdd){ lines.push(x.table+': 0 (كله موجود)'); return }
       chain=chain.then(function(){
-        return insertRows(x.table,x.insert).then(function(res){
-          totalAdd+=res.added; totalFail+=res.failed.length;
-          lines.push(x.table+': اتضاف '+res.added+' / كان ناقص '+x.toAdd+(res.failed.length?(' / فشل '+res.failed.length):''));
-          if(res.failed.length){
-            res.failed.slice(0,3).forEach(function(f){ lines.push('   ✗ '+x.table+' '+String(f.id).slice(0,8)+': '+f.error) });
-          }
+        return mergeTable(x.table,x.insert).then(function(res){
+          totalAdd+=res.added; totalErr+=res.errors.length;
+          lines.push(x.table+': اتضاف '+res.added+' / كان ناقص '+x.toAdd+(res.skipped?(' / موجود '+res.skipped):'')+(res.errors.length?(' / فشل '+res.errors.length):''));
+          res.errors.slice(0,2).forEach(function(m){ lines.push('   ✗ '+x.table+': '+m) });
         });
       });
     });
     chain.then(function(){
       busy=false;
-      $('report').innerHTML='<pre>'+lines.join('\n')+'</pre>';
-      var kind=totalFail===0?'ok':'bad';
-      var text=totalFail===0?('خلص الدمج: اتضاف '+totalAdd+' سجل. مفيش أي حاجة اتمسحت أو اتعدلت.'):('خلص الدمج: اتضاف '+totalAdd+' سجل، و'+totalFail+' سجل فشل (شوف التفاصيل تحت). مفيش أي حاجة اتمسحت أو اتعدلت.');
+      var pre=el('pre',lines.join('\n'));
+      var rep=$('report'); while(rep.firstChild) rep.removeChild(rep.firstChild); rep.appendChild(pre);
+      var kind=totalErr===0?'ok':'bad';
+      var text=totalErr===0?('خلص الدمج: اتضاف '+totalAdd+' سجل. مفيش أي حاجة اتمسحت أو اتعدلت.')
+                          :('خلص الدمج: اتضاف '+totalAdd+' سجل، و'+totalErr+' دفعة فشلت (شوف التفاصيل). مفيش أي حاجة اتمسحت أو اتعدلت.');
       Promise.resolve(buildPreview()).then(function(){ msg(kind,text) });
     }).catch(function(e){ busy=false; msg('bad','وقف الدمج: '+e.message); $('clear').disabled=false });
   }
 
-  function reset(){ parsed={}; plan=[]; $('preview').innerHTML=''; $('report').innerHTML=''; $('files').value=''; $('go').disabled=true; $('clear').disabled=true; $('msg').className='msg' }
+  function reset(clearFiles){
+    parsed={}; plan=[]; ['preview','report'].forEach(function(id){var h=$(id);while(h.firstChild)h.removeChild(h.firstChild)});
+    if(clearFiles!==false) $('files').value='';
+    $('go').disabled=true; $('clear').disabled=true; $('msg').className='msg';
+  }
+
+  function fillAcademies(){
+    var sel=$('acad');
+    while(sel.firstChild) sel.removeChild(sel.firstChild);
+    memberships.forEach(function(m){
+      var o=document.createElement('option');
+      o.value=m.academy_id;
+      o.textContent=(m.academies&&m.academies.name)?m.academies.name:m.academy_id;
+      sel.appendChild(o);
+    });
+    if(memberships.length===1){
+      academy=memberships[0].academy_id; sel.value=academy; sel.disabled=true;
+    }else{
+      sel.disabled=false;
+      academy=null;
+      var ph=document.createElement('option');
+      ph.value=''; ph.textContent='اختار الأكاديمية الأول';
+      sel.insertBefore(ph,sel.firstChild); sel.value='';
+    }
+    sel.addEventListener('change',function(){
+      academy=sel.value||null;
+      $('files').disabled=!academy;
+      if(academy) buildPreview(); else reset(false);
+    });
+    $('files').disabled=!academy;
+  }
 
   function boot(){
     token=readToken();
-    if(!token){ $('acad').textContent=''; msg('bad','مش لاقي جلسة دخول. افتح الصفحة من داخل التطبيق وانت مسجل دخول كمدير.'); return }
+    if(!token){ msg('bad','مش لاقي جلسة دخول. افتح الصفحة من داخل التطبيق وانت مسجل دخول كمدير.'); return }
     var pl=jw(token); uid=pl&&pl.sub;
     if(!uid){ msg('bad','الجلسة مش مقروءة. سجّل خروج ودخول تاني وجرب.'); return }
     api('memberships?select=academy_id,role,active,academies(name)&profile_id=eq.'+uid+'&active=eq.true').then(function(rows){
-      var mine=(rows||[]).filter(function(r){return r.role==='admin'||r.role==='owner'});
-      if(!mine.length){ $('acad').textContent=''; msg('bad','الحساب ده مش مدير في أي أكاديمية، فالاسترجاع مقفول عليه.'); return }
-      academy=mine[0].academy_id;
-      var nm=(mine[0].academies&&mine[0].academies.name)||academy;
-      $('acad').textContent='الأكاديمية: '+nm;
+      memberships=(rows||[]).filter(function(r){return r.role==='admin'||r.role==='owner'});
+      if(!memberships.length){ msg('bad','الحساب ده مش مدير في أي أكاديمية، فالاسترجاع مقفول عليه.'); return }
+      fillAcademies();
       $('files').addEventListener('change',onFiles);
       $('go').addEventListener('click',function(){
         var total=plan.reduce(function(s,x){return s+x.toAdd},0);
-        if(!total) return;
-        if(!window.confirm('هيتم إضافة '+total+' سجل ناقص. مفيش حاجة هتتمسح ومفيش حاجة موجودة هتتغير. نكمل؟')) return;
+        if(!total||!academy) return;
+        if(!window.confirm('هيتم إضافة '+total+' سجل ناقص في الأكاديمية المختارة. مفيش حاجة هتتمسح ومفيش حاجة موجودة هتتغير. نكمل؟')) return;
         runMerge();
       });
-      $('clear').addEventListener('click',reset);
+      $('clear').addEventListener('click',function(){ reset(true) });
     }).catch(function(e){ msg('bad','مش عارف أقرا حسابك: '+e.message) });
   }
   boot();
