@@ -1,8 +1,8 @@
 // Offline-friendly cache: hashed static files are cached forever (fast repeat loads on a weak connection).
 // The page shell is served from the saved copy and refreshed in the background. Database data is never cached.
 // Shell and hashed bundles are cached separately, so an app update only drops the tiny shell and keeps the big unchanged bundles (see main.jsx).
-const SHELL = 'qlms-shell-v169'
-const ASSETS = 'qlms-assets-v169'
+const SHELL = 'qlms-shell-v170'
+const ASSETS = 'qlms-assets-v170'
 // Printed edition page images: kept in their own cache so an app update never wipes a downloaded edition.
 const PAPER = 'qb-paper-v1'
 // Save the page shell at install, so a later open never has to wait for the network (slow LTE used to end on the "no connection" screen).
@@ -25,7 +25,7 @@ const precacheAll = async () => {
   }
   for (const m of shell.matchAll(/assets\/[A-Za-z0-9_.-]+\.(?:js|css)(?:\?[^"'\s>]*)?/g)) urls.add(new URL(m[0], base).href)
   try { const j = await timed(fetch(base + 'assets-list.json', { cache: 'no-store' }), 20000); if (j.ok) for (const f of await j.json()) urls.add(new URL(f, base).href) } catch { /* offline: next install */ }
-  for (const u of urls) { try { if (!(await a.match(u))) { const r = await timed(fetch(u), 25000); if (r.ok) await a.put(u, r) } } catch { /* offline: next install */ } }
+  for (const u of urls) { try { if (!(await a.match(u))) { const r = await timed(fetch(u, { cache: 'reload' }), 25000); if (r.ok) await a.put(u, r) } } catch { /* offline: next install */ } }
 }
 self.addEventListener('install', (e) => {
   e.waitUntil(precacheAll().catch(() => {}))
