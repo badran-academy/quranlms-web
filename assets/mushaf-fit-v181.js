@@ -278,6 +278,12 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
       im.src = u;
     }
     function tick() {
+      var fr = document.querySelector('[data-frame="1"]');
+      if (fr) {
+        var ft = Math.max(0, Math.round(fr.getBoundingClientRect().top));
+        fr.style.setProperty('height', (window.innerHeight - ft) + 'px', 'important');
+        fr.style.setProperty('bottom', '0', 'important');
+      }
       var host = document.querySelector('[data-qbc]');
       if (!host) return;
       var r = host.getBoundingClientRect();
