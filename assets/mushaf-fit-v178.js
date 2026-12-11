@@ -265,14 +265,15 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
     box.style.cssText = 'position:fixed;z-index:2147483000;background:#fff;pointer-events:auto;background-repeat:no-repeat;background-position:center';
     var seen = {};
     function fit(u, r, done) {
-      if (seen[u]) { done(seen[u]); return; }
+      var key = u + '@' + Math.round(r.width) + 'x' + Math.round(r.height);
+      if (key in seen) { done(seen[key]); return; }
       var im = new Image();
       im.onload = function () {
         var s = Math.min(r.width / im.naturalWidth, r.height / im.naturalHeight);
         var m = { size: (im.naturalWidth * s).toFixed(2) + 'px ' + (im.naturalHeight * s).toFixed(2) + 'px' };
-        seen[u] = m; done(m);
+        seen[key] = m; done(m);
       };
-      im.onerror = function () { seen[u] = null; done(null); };
+      im.onerror = function () { seen[key] = null; done(null); };
       im.src = u;
     }
     function tick() {
