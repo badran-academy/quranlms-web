@@ -887,6 +887,22 @@
       }
     } catch (e) {}
   }
+  /* the Settings screen is drawn inside the reader's pager, so the page-turn footer used to sit on top of it
+   * showing a page number that means nothing there. Recognise the screen by its own header and leave the
+   * footer off: nothing fixed over the settings content. */
+  function settingsScreen() {
+    try {
+      var els = document.querySelectorAll('span,button,b,h1,h2,h3');
+      for (var i = 0; i < els.length; i++) {
+        var e = els[i];
+        if (e.childElementCount > 2) continue;
+        if ((e.textContent || '').trim() !== '\u2699\ufe0f \u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a') continue;
+        var r = e.getBoundingClientRect();
+        if (r.width > 10 && r.height > 10 && r.top < 220) return true;
+      }
+    } catch (e1) {}
+    return false;
+  }
   function syncFoot() {
     var d = document.getElementById('qb-pfoot');
     if (!d) return;
@@ -895,7 +911,7 @@
     /* «خليهم ثابتين»: the footer stays put, and the page box is lifted to end above it (63px of footer), so the
      * footer never sits on a line of the page. The frame's own inline inset wins over a stylesheet rule, so this
      * is set inline and re-applied on every tick in case the app re-renders the frame. */
-    var on = pageShown && narrow() && !footBack();
+    var on = pageShown && narrow() && !footBack() && !settingsScreen();
     d.setAttribute('data-on', on ? '1' : '0');
     try {
       var fr = document.querySelector('[data-frame="1"]');
