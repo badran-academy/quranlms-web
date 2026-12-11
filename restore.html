@@ -175,20 +175,21 @@
     if(!tables.length) return Promise.resolve();
 
     var refused=[], skippedNoId=[], work=[];
-    tables.forEach(function(tb){
+    var orderedTables=ALLOW.filter(function(t){return parsed[t]}).concat(tables.filter(function(t){return ALLOW.indexOf(t)<0}));
+    orderedTables.forEach(function(tb){
       var p=parsed[tb];
       if(ALLOW.indexOf(tb)<0){ refused.push([tb,'الجدول ده مش من جداول النسخة الاحتياطية']); return }
       if(p.head.indexOf('id')<0){ skippedNoId.push(tb); return }
       var foreign=p.rows.filter(function(r){return r.academy_id!=null && r.academy_id!==academy}).length;
       if(foreign){ refused.push([tb,'فيه '+foreign+' سجل من أكاديمية تانية']); return }
       var ids=p.rows.map(function(r){return r.id}).filter(function(x){return x!=null});
-      work.push(existingIds(tb,ids).then(function(ex){
+      work.push(function(){ return existingIds(tb,ids).then(function(ex){
         var add=p.rows.filter(function(r){return r.id!=null && !ex[r.id]});
         plan.push({table:tb,rows:p.rows.length,existing:p.rows.length-add.length,toAdd:add.length,insert:add});
-      }).catch(function(e){ refused.push([tb,'مش عارف أقرا الموجود: '+e.message]) }));
+      }).catch(function(e){ refused.push([tb,'مش عارف أقرا الموجود: '+e.message]) }); });
     });
 
-    return Promise.all(work).then(function(){
+    return work.reduce(function(chain,fn){ return chain.then(fn) },Promise.resolve()).then(function(){
       var total=plan.reduce(function(s,x){return s+x.toAdd},0);
       var t=el('table'), hr=el('tr');
       ['الجدول','صفوف في الملف','موجود مسبقاً','هيتضاف'].forEach(function(h){hr.appendChild(el('th',h))});
@@ -214,12 +215,12 @@
     }).catch(function(e){ msg('bad','حصلت مشكلة في المعاينة: '+e.message) });
   }
 
-  function mergeTable(table,rows){
+  function mergeTable(dest,table,rows){
     var batches=[], added=0, skipped=0, errors=[];
     for(var i=0;i<rows.length;i+=50) batches.push(rows.slice(i,i+50));
     return batches.reduce(function(p,b){
       return p.then(function(){
-        return api('rpc/restore_merge',{method:'POST',body:JSON.stringify({p_academy:academy,p_table:table,p_rows:b})})
+        return api('rpc/restore_merge',{method:'POST',body:JSON.stringify({p_academy:dest,p_table:table,p_rows:b})})
         .then(function(res){ added+=res.added||0; skipped+=res.skipped||0 })
         .catch(function(e){ errors.push(e.message) });
       });
@@ -228,13 +229,17 @@
 
   function runMerge(){
     if(busy||!academy) return; busy=true; $('go').disabled=true; $('clear').disabled=true;
+    var dest=academy;
+    var frozen=plan.map(function(x){return {table:x.table,toAdd:x.toAdd,insert:x.insert.slice()}});
+    var sel=$('acad'); if(sel) sel.disabled=true;
+    var filesEl=$('files'); if(filesEl) filesEl.disabled=true;
     var lines=[], totalAdd=0, totalErr=0;
     msg('info','بيدمج… سيب الصفحة مفتوحة.');
     var chain=Promise.resolve();
-    plan.forEach(function(x){
+    frozen.forEach(function(x){
       if(!x.toAdd){ lines.push(x.table+': 0 (كله موجود)'); return }
       chain=chain.then(function(){
-        return mergeTable(x.table,x.insert).then(function(res){
+        return mergeTable(dest,x.table,x.insert).then(function(res){
           totalAdd+=res.added; totalErr+=res.errors.length;
           lines.push(x.table+': اتضاف '+res.added+' / كان ناقص '+x.toAdd+(res.skipped?(' / موجود '+res.skipped):'')+(res.errors.length?(' / فشل '+res.errors.length):''));
           res.errors.slice(0,2).forEach(function(m){ lines.push('   ✗ '+x.table+': '+m) });
@@ -243,6 +248,7 @@
     });
     chain.then(function(){
       busy=false;
+      var sel2=$('acad'); if(sel2) sel2.disabled=memberships.length===1;
       var pre=el('pre',lines.join('\n'));
       var rep=$('report'); while(rep.firstChild) rep.removeChild(rep.firstChild); rep.appendChild(pre);
       var kind=totalErr===0?'ok':'bad';
