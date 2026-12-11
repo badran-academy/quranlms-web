@@ -176,7 +176,7 @@
         plan.push({table:tb,rows:p.rows.length,existing:p.rows.length-add.length,toAdd:add.length,insert:add});
       });
     });
-    Promise.all(work).then(function(){
+    return Promise.all(work).then(function(){
       var total=plan.reduce(function(s,x){return s+x.toAdd},0);
       var h='<table><thead><tr><th>الجدول</th><th>صفوف في الملف</th><th>موجود مسبقاً</th><th>هيتضاف</th></tr></thead><tbody>';
       plan.forEach(function(x){ h+='<tr><td dir="ltr" style="text-align:right">'+x.table+'</td><td>'+x.rows+'</td><td>'+x.existing+'</td><td><b>'+x.toAdd+'</b></td></tr>' });
@@ -230,9 +230,9 @@
     chain.then(function(){
       busy=false;
       $('report').innerHTML='<pre>'+lines.join('\n')+'</pre>';
-      if(totalFail===0) msg('ok','خلص الدمج: اتضاف '+totalAdd+' سجل. مفيش أي حاجة اتمسحت أو اتعدلت.');
-      else msg('bad','خلص الدمج: اتضاف '+totalAdd+' سجل، و'+totalFail+' سجل فشل (شوف التفاصيل تحت). مفيش أي حاجة اتمسحت أو اتعدلت.');
-      buildPreview();
+      var kind=totalFail===0?'ok':'bad';
+      var text=totalFail===0?('خلص الدمج: اتضاف '+totalAdd+' سجل. مفيش أي حاجة اتمسحت أو اتعدلت.'):('خلص الدمج: اتضاف '+totalAdd+' سجل، و'+totalFail+' سجل فشل (شوف التفاصيل تحت). مفيش أي حاجة اتمسحت أو اتعدلت.');
+      Promise.resolve(buildPreview()).then(function(){ msg(kind,text) });
     }).catch(function(e){ busy=false; msg('bad','وقف الدمج: '+e.message); $('clear').disabled=false });
   }
 
