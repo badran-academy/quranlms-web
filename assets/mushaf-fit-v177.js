@@ -250,9 +250,10 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
   window.addEventListener('load',run);
 })();
 
-/* paper trial: the current page drawn as the printed page image, trimmed of its white paper margins
-   and scaled so the whole page of text fits the screen, same page number, same printed layout, no
-   cropping of any text. Off unless ?paper=trial is in the URL, so every other page and mode is untouched. */
+/* paper trial: the page drawn from a fixed image of our own rendering, so nothing reflows, shakes or
+   re-wraps when he scrolls, selects or copies. The image is generated from this build at a fixed width and
+   lives at pages/app/pNNN.webp; if a page has no image yet it falls back to the printed Madinah scan.
+   Off unless ?paper=trial is in the URL, so every other page and mode is untouched. */
 (function () {
   try {
     if (!/[?&]paper=trial/.test(location.search)) return;
@@ -261,65 +262,35 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
     document.head.appendChild(st);
     var box = document.createElement('div');
     box.setAttribute('data-trial', '1');
-    box.style.cssText = 'position:fixed;z-index:2147483000;background:#fff;pointer-events:auto;background-repeat:no-repeat';
-    var cur = '', trim = {};
-    function measure(im, cb) {
-      try {
-        var W = 250, H = Math.round(im.naturalHeight * (W / im.naturalWidth));
-        var cv = document.createElement('canvas');
-        cv.width = W; cv.height = H;
-        var cx = cv.getContext('2d');
-        cx.drawImage(im, 0, 0, W, H);
-        var d = cx.getImageData(0, 0, W, H).data;
-        /* ink = anything clearly darker than paper. The printed page's own frame and ornaments are pale,
-           so this finds the block of writing itself and not the decorative border around it. */
-        var ink = function (x, y) {
-          var i = (y * W + x) * 4;
-          return (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000 < 150;
-        };
-        var colHas = function (x) { for (var y = 0; y < H; y++) if (ink(x, y)) return true; return false; };
-        var rowHas = function (y) { for (var x = 0; x < W; x++) if (ink(x, y)) return true; return false; };
-        var l = 0, r = 0, t = 0, b = 0;
-        while (l < W * 0.3 && !colHas(l)) l++;
-        while (r < W * 0.3 && !colHas(W - 1 - r)) r++;
-        while (t < H * 0.3 && !rowHas(t)) t++;
-        while (b < H * 0.3 && !rowHas(H - 1 - b)) b++;
-        var k = im.naturalWidth / W;
-        /* a hair of paper around the writing so no stroke is ever shaved off */
-        var pad = Math.round(W * 0.012) * k;
-        cb({ l: Math.max(0, l * k - pad), r: Math.max(0, r * k - pad), t: Math.max(0, t * k - pad), b: Math.max(0, b * k - pad), w: im.naturalWidth, h: im.naturalHeight });
-      } catch (e) { cb({ l: 0, r: 0, t: 0, b: 0, w: im.naturalWidth, h: im.naturalHeight }); }
-    }
-    function paint(host) {
-      var r = host.getBoundingClientRect();
-      if (!(r.width > 40 && r.height > 40)) return;
-      var n = parseInt(host.getAttribute('data-qbc'), 10) || 1;
-      var u = './pages/madinah-1441/p' + String(n).padStart(3, '0') + '.webp';
-      box.style.left = r.left + 'px'; box.style.top = r.top + 'px';
-      box.style.width = r.width + 'px'; box.style.height = r.height + 'px';
-      if (!box.parentNode) document.body.appendChild(box);
-      var draw = function (m) {
-        var vw = m.w - m.l - m.r, vh = m.h - m.t - m.b;
-        if (!(vw > 0 && vh > 0)) return;
-        var s = Math.min(r.width / vw, r.height / vh);
-        var bw = m.w * s, bh = m.h * s;
-        var ox = (r.width - vw * s) / 2 - m.l * s;
-        var oy = (r.height - vh * s) / 2 - m.t * s;
-        box.style.backgroundImage = 'url("' + u + '")';
-        box.style.backgroundSize = bw.toFixed(2) + 'px ' + bh.toFixed(2) + 'px';
-        box.style.backgroundPosition = ox.toFixed(2) + 'px ' + oy.toFixed(2) + 'px';
-      };
-      if (trim[u]) return draw(trim[u]);
+    box.style.cssText = 'position:fixed;z-index:2147483000;background:#fff;pointer-events:auto;background-repeat:no-repeat;background-position:center';
+    var seen = {};
+    function fit(u, r, done) {
+      if (seen[u]) { done(seen[u]); return; }
       var im = new Image();
-      im.onload = function () { measure(im, function (m) { trim[u] = m; draw(m); }); };
-      im.onerror = function () { box.style.backgroundImage = ''; };
+      im.onload = function () {
+        var s = Math.min(r.width / im.naturalWidth, r.height / im.naturalHeight);
+        var m = { size: (im.naturalWidth * s).toFixed(2) + 'px ' + (im.naturalHeight * s).toFixed(2) + 'px' };
+        seen[u] = m; done(m);
+      };
+      im.onerror = function () { seen[u] = null; done(null); };
       im.src = u;
-      cur = u;
     }
     function tick() {
       var host = document.querySelector('[data-qbc]');
       if (!host) return;
-      paint(host);
+      var r = host.getBoundingClientRect();
+      if (!(r.width > 40 && r.height > 40)) return;
+      var n = parseInt(host.getAttribute('data-qbc'), 10) || 1;
+      var p3 = String(n).padStart(3, '0');
+      box.style.left = r.left + 'px'; box.style.top = r.top + 'px';
+      box.style.width = r.width + 'px'; box.style.height = r.height + 'px';
+      if (!box.parentNode) document.body.appendChild(box);
+      var app = './pages/app/p' + p3 + '.webp', scan = './pages/madinah-1441/p' + p3 + '.webp';
+      fit(app, r, function (m) {
+        if (m) { box.style.backgroundImage = 'url("' + app + '")'; box.style.backgroundSize = m.size; return; }
+        box.style.backgroundImage = 'url("' + scan + '")';
+        box.style.backgroundSize = 'contain';
+      });
     }
     setInterval(tick, 400);
     window.addEventListener('load', tick);
