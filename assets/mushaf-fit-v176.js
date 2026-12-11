@@ -271,19 +271,23 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
         var cx = cv.getContext('2d');
         cx.drawImage(im, 0, 0, W, H);
         var d = cx.getImageData(0, 0, W, H).data;
-        var white = function (x, y) {
+        /* ink = anything clearly darker than paper. The printed page's own frame and ornaments are pale,
+           so this finds the block of writing itself and not the decorative border around it. */
+        var ink = function (x, y) {
           var i = (y * W + x) * 4;
-          return d[i] > 246 && d[i + 1] > 246 && d[i + 2] > 246;
+          return (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000 < 150;
         };
-        var colW = function (x) { for (var y = 0; y < H; y++) if (!white(x, y)) return false; return true; };
-        var rowW = function (y) { for (var x = 0; x < W; x++) if (!white(x, y)) return false; return true; };
+        var colHas = function (x) { for (var y = 0; y < H; y++) if (ink(x, y)) return true; return false; };
+        var rowHas = function (y) { for (var x = 0; x < W; x++) if (ink(x, y)) return true; return false; };
         var l = 0, r = 0, t = 0, b = 0;
-        while (l < W * 0.25 && colW(l)) l++;
-        while (r < W * 0.25 && colW(W - 1 - r)) r++;
-        while (t < H * 0.25 && rowW(t)) t++;
-        while (b < H * 0.25 && rowW(H - 1 - b)) b++;
+        while (l < W * 0.3 && !colHas(l)) l++;
+        while (r < W * 0.3 && !colHas(W - 1 - r)) r++;
+        while (t < H * 0.3 && !rowHas(t)) t++;
+        while (b < H * 0.3 && !rowHas(H - 1 - b)) b++;
         var k = im.naturalWidth / W;
-        cb({ l: l * k, r: r * k, t: t * k, b: b * k, w: im.naturalWidth, h: im.naturalHeight });
+        /* a hair of paper around the writing so no stroke is ever shaved off */
+        var pad = Math.round(W * 0.012) * k;
+        cb({ l: Math.max(0, l * k - pad), r: Math.max(0, r * k - pad), t: Math.max(0, t * k - pad), b: Math.max(0, b * k - pad), w: im.naturalWidth, h: im.naturalHeight });
       } catch (e) { cb({ l: 0, r: 0, t: 0, b: 0, w: im.naturalWidth, h: im.naturalHeight }); }
     }
     function paint(host) {
