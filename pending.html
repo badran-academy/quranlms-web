@@ -75,7 +75,7 @@
         codeEl.style.display='block'; codeEl.textContent=c;
         wa.classList.remove('off');
         wa.href='https://wa.me/'+p.phone.replace(/[^\d]/g,'')+'?text='+encodeURIComponent(waMsg(p.name,c));
-        say('ok','الكود اتجدد. دوس «ابعت واتساب» وهيتبعتله جاهز.');
+        say('ok','الكود اتجدد. دوس «ابعت واتساب» وهيتبعتله الرسالة والكود جاهزين.');
       }).catch(function(){ btn.disabled=false; btn.textContent='كود جديد'; say('bad','مفيش اتصال. جرّب تاني.'); });
     });
     return d;
