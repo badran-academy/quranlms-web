@@ -258,7 +258,8 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
   try {
     if (!/[?&]paper=trial/.test(location.search)) return;
     var st = document.createElement('style');
-    st.textContent = '[data-qbc] [data-paper]{display:none!important}[data-qbc] > *{visibility:hidden!important}';
+    st.textContent = '[data-qbc] [data-paper]{display:none!important}[data-qbc] > *{visibility:hidden!important}' +
+      '#qb-pfoot{display:none!important}[data-frame="1"]{bottom:0!important}';
     document.head.appendChild(st);
     var box = document.createElement('div');
     box.setAttribute('data-trial', '1');
@@ -293,6 +294,33 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
         box.style.backgroundSize = 'contain';
       });
     }
+    /* the image covers the page, so a real swipe lands on the overlay. Replay it to the page row as the
+       same touch gesture the app already understands, so paging still works with the bar gone. */
+    function replay(x0, y0, x1, y1) {
+      var host = document.querySelector('[data-qbc]');
+      if (!host) return;
+      var row = host.parentElement;
+      if (!row) return;
+      var mk = function (x) { return new Touch({ identifier: 1, target: row, clientX: x, clientY: y0, pageX: x, pageY: y0, screenX: x, screenY: y0 }); };
+      var ev = function (t, ts, ch) { row.dispatchEvent(new TouchEvent(t, { bubbles: true, cancelable: true, composed: true, touches: ts, targetTouches: ts, changedTouches: ch })); };
+      try {
+        var a = mk(x0); ev('touchstart', [a], [a]);
+        var m = mk((x0 + x1) / 2); ev('touchmove', [m], [m]);
+        var b = mk(x1); ev('touchmove', [b], [b]);
+        ev('touchend', [], [b]);
+      } catch (e) {}
+    }
+    var sx = 0, sy = 0;
+    box.addEventListener('touchstart', function (e) {
+      var t = e.touches && e.touches[0];
+      if (t) { sx = t.clientX; sy = t.clientY; }
+    }, { passive: true });
+    box.addEventListener('touchend', function (e) {
+      var t = (e.changedTouches && e.changedTouches[0]);
+      if (!t) return;
+      var dx = t.clientX - sx, dy = t.clientY - sy;
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) replay(sx, sy, t.clientX, t.clientY);
+    }, { passive: true });
     setInterval(tick, 400);
     window.addEventListener('load', tick);
     window.addEventListener('resize', function () { setTimeout(tick, 80); });
