@@ -17,8 +17,9 @@
   .name{font-weight:700;font-size:16px}
   .phone{font-size:15px;color:var(--ink);direction:ltr}
   .meta{font-size:12px;color:var(--muted);margin-top:4px}
-  .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-  button,a.btn{font:inherit;font-size:15px;padding:10px 18px;border-radius:10px;border:0;cursor:pointer;text-decoration:none;display:inline-block;white-space:nowrap}
+  .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .acts>*{width:100%;text-align:center}
+  button,a.btn{font:inherit;font-size:14px;padding:10px 10px;border-radius:10px;border:0;cursor:pointer;text-decoration:none;display:inline-block;white-space:nowrap}
   button.gen{background:#0f766e;color:#fff}
   a.wa{background:var(--wa);color:#0b3d20;font-weight:600}
   a.wa.off{opacity:.5;pointer-events:none}
@@ -56,7 +57,7 @@
     var d=document.createElement('div'); d.className='card';
     d.innerHTML='<div class="row"><div><div class="name">'+esc(p.name)+'</div><div class="phone">'+esc(p.phone)+'</div>'+
       '<div class="meta">'+new Date(p.created_at).toLocaleString('ar-EG')+' · '+(p.has_code?'كود موجود':'مفيش كود')+'</div></div></div>'+
-      '<div class="acts"><button class="gen">كود جديد</button><a class="wa off" target="_blank" rel="noopener">ابعت على واتساب</a></div><div class="code" style="display:none"></div>';
+      '<div class="acts"><button class="gen">كود جديد</button><a class="wa off" target="_blank" rel="noopener">ابعت واتساب</a></div><div class="code" style="display:none"></div>';
     var btn=d.querySelector('button.gen'), wa=d.querySelector('a.wa'), codeEl=d.querySelector('.code');
     btn.addEventListener('click',function(){
       btn.disabled=true; btn.textContent='بنعمل كود…';
@@ -66,7 +67,7 @@
         codeEl.style.display='block'; codeEl.textContent=c;
         wa.classList.remove('off');
         wa.href='https://wa.me/'+p.phone.replace(/[^\d]/g,'')+'?text='+encodeURIComponent(waMsg(p.name,c));
-        say('ok','الكود اتجدد. دوس «ابعت على واتساب» وهيتبعتله جاهز.');
+        say('ok','الكود اتجدد. دوس «ابعت واتساب» وهيتبعتله جاهز.');
       }).catch(function(){ btn.disabled=false; btn.textContent='كود جديد'; say('bad','مفيش اتصال. جرّب تاني.'); });
     });
     return d;
