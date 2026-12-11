@@ -249,3 +249,36 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
   window.addEventListener('resize',function(){setTimeout(run,80)});
   window.addEventListener('load',run);
 })();
+
+/* paper trial: show the current page as the printed image, the whole page fitted to the screen with no
+   trimming and no cropping, the same page number and the same printed layout. Off unless ?paper=trial is
+   in the URL, so every other page and every other mode stays exactly as it is. */
+(function () {
+  try {
+    if (!/[?&]paper=trial/.test(location.search)) return;
+    var st = document.createElement('style');
+    st.textContent = '[data-qbc] [data-paper]{display:none!important}[data-qbc] > *{visibility:hidden!important}';
+    document.head.appendChild(st);
+    var img = document.createElement('img');
+    img.setAttribute('data-trial', '1');
+    img.setAttribute('alt', '');
+    img.style.cssText = 'position:fixed;z-index:30;object-fit:contain;background:#fff;pointer-events:auto';
+    function tick() {
+      var host = document.querySelector('[data-qbc]');
+      if (!host) return;
+      var n = parseInt(host.getAttribute('data-qbc'), 10) || 1;
+      var r = host.getBoundingClientRect();
+      if (!(r.width > 40 && r.height > 40)) return;
+      img.style.left = r.left + 'px';
+      img.style.top = r.top + 'px';
+      img.style.width = r.width + 'px';
+      img.style.height = r.height + 'px';
+      var u = './pages/madinah-1441/p' + String(n).padStart(3, '0') + '.webp';
+      if (img.getAttribute('src') !== u) img.setAttribute('src', u);
+      if (!img.parentNode) document.body.appendChild(img);
+    }
+    setInterval(tick, 400);
+    window.addEventListener('load', tick);
+    window.addEventListener('resize', function () { setTimeout(tick, 80); });
+  } catch (e) {}
+})();
