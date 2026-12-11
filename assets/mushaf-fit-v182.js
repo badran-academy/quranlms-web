@@ -293,7 +293,7 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
       box.style.left = r.left + 'px'; box.style.top = r.top + 'px';
       box.style.width = r.width + 'px'; box.style.height = r.height + 'px';
       if (!box.parentNode) document.body.appendChild(box);
-      var app = './pages/app/p' + p3 + '.webp?v=179', scan = './pages/madinah-1441/p' + p3 + '.webp';
+      var app = './pages/app/p' + p3 + '.webp?v=182', scan = './pages/madinah-1441/p' + p3 + '.webp';
       fit(app, r, function (m) {
         if (m) { box.style.backgroundImage = 'url("' + app + '")'; box.style.backgroundSize = m.size; return; }
         box.style.backgroundImage = 'url("' + scan + '")';
