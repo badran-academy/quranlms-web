@@ -53,10 +53,18 @@
   function waMsg(name,code){
     return 'السلام عليكم '+name+'، ده كود تأكيد حسابك في أكاديمية بدران: '+code+'\nالكود صالح ٢٤ ساعة، وبيتكتب مرة واحدة بس.';
   }
+  function ago(iso){
+    var t=Date.parse(iso); if(!t) return '';
+    var m=Math.floor((Date.now()-t)/60000);
+    if(m<1) return 'دلوقتي';
+    if(m<60) return 'من '+m+' دقيقة';
+    var h=Math.floor(m/60); if(h<24) return 'من '+h+' ساعة';
+    var d=Math.floor(h/24); return d===1?'من يوم':'من '+d+' أيام';
+  }
   function row(p){
     var d=document.createElement('div'); d.className='card';
     d.innerHTML='<div class="row"><div><div class="name">'+esc(p.name)+'</div><div class="phone">'+esc(p.phone)+'</div>'+
-      '<div class="meta">'+new Date(p.created_at).toLocaleString('ar-EG')+' · '+(p.has_code?'كود موجود':'مفيش كود')+'</div></div></div>'+
+      '<div class="meta">'+ago(p.created_at)+' · '+(p.has_code?'كود موجود':'مفيش كود')+'</div></div></div>'+
       '<div class="acts"><button class="gen">كود جديد</button><a class="wa off" target="_blank" rel="noopener">ابعت واتساب</a></div><div class="code" style="display:none"></div>';
     var btn=d.querySelector('button.gen'), wa=d.querySelector('a.wa'), codeEl=d.querySelector('.code');
     btn.addEventListener('click',function(){
