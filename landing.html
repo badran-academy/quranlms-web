@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>أكاديمية بدران لإتقان القرآن</title>
+<meta name="description" content="أكاديمية بدران لإتقان القرآن: حفظ ومراجعة وتثبيت بخطة واضحة، متابعة أسبوعية، وتقارير لولي الأمر، مع تطبيق فيه المصحف والتفسير والتسميع.">
+<meta name="theme-color" content="#148040">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{
+    --paper:#fffdf5; --ink:#1d2b22; --muted:#5b6b60; --green:#148040; --green-d:#0f6231;
+    --gold:#e2d6b0; --card:#ffffff; --soft:#f4f1e4;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--paper); color:var(--ink);
+    font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif;
+    line-height:1.85; font-size:17px; -webkit-text-size-adjust:100%;
+  }
+  a{color:var(--green-d); text-decoration:none}
+  .wrap{max-width:1080px; margin:0 auto; padding:0 16px}
+  /* header */
+  header{position:sticky; top:0; z-index:20; background:rgba(255,253,245,.96); border-bottom:1px solid var(--gold); backdrop-filter:blur(6px)}
+  .bar{display:flex; align-items:center; gap:10px; min-height:60px}
+  .brand{display:flex; align-items:center; gap:8px; font-weight:800; font-size:17px; color:var(--ink)}
+  .brand img{width:34px;height:34px;border-radius:8px}
+  .nav{display:none; gap:18px; margin-inline-start:auto; font-size:15px; color:var(--muted)}
+  .nav a{color:var(--muted)}
+  .btn{display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:0 18px; border-radius:10px;
+       font-size:16px; font-weight:800; border:1px solid transparent; cursor:pointer}
+  .btn.pri{background:var(--green); color:#fff}
+  .btn.pri:active{background:var(--green-d)}
+  .btn.ghost{background:#fff; border-color:var(--gold); color:var(--ink)}
+  .login{margin-inline-start:auto}
+  /* hero */
+  .hero{padding:34px 0 10px; text-align:center}
+  .kicker{display:inline-block; background:#e8f5e9; color:var(--green-d); border:1px solid #c8e6c9;
+          border-radius:999px; padding:4px 14px; font-size:14px; font-weight:800; margin-bottom:14px}
+  h1{font-size:30px; line-height:1.4; margin:0 0 12px; font-weight:800}
+  .lead{font-size:17px; color:var(--muted); margin:0 auto 22px; max-width:640px}
+  .cta{display:flex; flex-direction:column; gap:10px; max-width:340px; margin:0 auto}
+  .trust{margin:20px auto 0; display:flex; flex-wrap:wrap; gap:8px; justify-content:center; font-size:14px; color:var(--muted)}
+  .trust span{background:var(--soft); border:1px solid var(--gold); border-radius:999px; padding:4px 12px}
+  /* sections */
+  section{padding:34px 0}
+  h2{font-size:23px; margin:0 0 6px; font-weight:800}
+  .sub{color:var(--muted); margin:0 0 18px; font-size:16px}
+  .cards{display:grid; gap:12px}
+  .card{background:var(--card); border:1px solid var(--gold); border-radius:14px; padding:16px}
+  .card h3{margin:0 0 6px; font-size:17px; font-weight:800}
+  .card p{margin:0; color:var(--muted); font-size:15px}
+  .num{display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:999px;
+       background:var(--green); color:#fff; font-weight:800; font-size:14px; margin-bottom:8px}
+  .feat{display:grid; gap:10px; margin:0; padding:0; list-style:none}
+  .feat li{background:var(--card); border:1px solid var(--gold); border-radius:12px; padding:12px 14px; font-size:15px}
+  .feat b{display:block; margin-bottom:2px}
+  details{background:var(--card); border:1px solid var(--gold); border-radius:12px; padding:12px 14px; margin-bottom:10px}
+  details summary{cursor:pointer; font-weight:800; font-size:16px; list-style:none}
+  details summary::-webkit-details-marker{display:none}
+  details summary::after{content:"＋"; float:left; color:var(--green); font-weight:800}
+  details[open] summary::after{content:"−"}
+  details p{margin:8px 0 0; color:var(--muted); font-size:15px}
+  .band{background:var(--soft); border-block:1px solid var(--gold)}
+  .band .inner{padding:26px 0; text-align:center}
+  .band h2{margin-bottom:4px}
+  footer{border-top:1px solid var(--gold); padding:22px 0 34px; color:var(--muted); font-size:14px}
+  .flinks{display:flex; flex-wrap:wrap; gap:14px; justify-content:center; margin-bottom:10px}
+  .copy{text-align:center}
+  @media(min-width:760px){
+    .nav{display:flex}
+    .login{margin-inline-start:18px}
+    h1{font-size:42px}
+    .lead{font-size:19px}
+    .cta{flex-direction:row; max-width:none; justify-content:center}
+    .cards{grid-template-columns:repeat(3,1fr)}
+    .cards.two{grid-template-columns:repeat(2,1fr)}
+    .cards.four{grid-template-columns:repeat(4,1fr)}
+    section{padding:52px 0}
+    h2{font-size:29px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="./"><img src="icon-192.png" alt="">أكاديمية بدران</a>
+    <nav class="nav">
+      <a href="#about">عن الأكاديمية</a>
+      <a href="#tracks">الخطة</a>
+      <a href="#how">كيف تبدأ</a>
+      <a href="#faq">أسئلة شائعة</a>
+      <a href="download.html">تحميل التطبيق</a>
+    </nav>
+    <a class="btn pri login" href="./">دخول</a>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <div class="kicker">حلقات فردية · متابعة أسبوعية · تقارير لولي الأمر</div>
+    <h1>أكاديمية بدران لإتقان القرآن</h1>
+    <p class="lead">حفظٌ بخطة واضحة، ومراجعةٌ لا تُنسى، ومتابعةٌ يومية يراها الطالب وولي الأمر. كل شيء في مكان واحد: المصحف، والتفسير، والتسميع، والتقارير.</p>
+    <div class="cta">
+      <a class="btn pri" href="./">دخول إلى حسابك</a>
+      <a class="btn ghost" href="download.html">تحميل التطبيق</a>
+    </div>
+    <div class="trust">
+      <span>خطة حفظ شخصية</span>
+      <span>تسميع وتصحيح</span>
+      <span>تقرير أسبوعي</span>
+      <span>متابعة من الموبايل</span>
+    </div>
+  </div>
+
+  <section id="about">
+    <div class="wrap">
+      <h2>عن الأكاديمية</h2>
+      <p class="sub">الأكاديمية مكان واحد يجمع الحلقة والمتابعة والأدوات، بدل ما يتفرق الطالب بين مكالمات ورسائل وملفات.</p>
+      <div class="cards">
+        <div class="card">
+          <h3>معلم مع الطالب</h3>
+          <p>حلقة فردية بين المعلم والطالب، بمواعيد ثابتة في الأسبوع، والمعلم هو اللي بيسجّل الحضور والتسميع أول بأول.</p>
+        </div>
+        <div class="card">
+          <h3>خطة مكتوبة</h3>
+          <p>لكل طالب خطته: كم يحفظ في اليوم، وإيه اللي يراجعه، وإمتى يثبّت. الخطة بتتعدّل حسب مستواه لا حسب مزاجه.</p>
+        </div>
+        <div class="card">
+          <h3>ولي الأمر شايف</h3>
+          <p>ولي الأمر بيدخل بحسابه ويشوف حضور ابنه وتقريره وتقدمه، من غير ما يسأل كل يوم وصل إيه.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tracks" class="band">
+    <div class="wrap">
+      <h2>الخطة التي يمشي عليها الطالب</h2>
+      <p class="sub">أربع مراحل واضحة، والطالب بيمشي فيها بالترتيب مع معلمه.</p>
+      <div class="cards four">
+        <div class="card"><span class="num">١</span><h3>الحفظ الجديد</h3><p>مقدار محدد كل يوم، بضبط التلاوة قبل الحفظ.</p></div>
+        <div class="card"><span class="num">٢</span><h3>الحفظ القريب</h3><p>مراجعة اللي حفظه في الأيام اللي فاتت عشان يثبت.</p></div>
+        <div class="card"><span class="num">٣</span><h3>تثبيت الحفظ</h3><p>إعادة الوجه والوجهين بضبط، مع تصحيح الأخطاء المتكررة.</p></div>
+        <div class="card"><span class="num">٤</span><h3>المراجعة وورد السماع</h3><p>مراجعة الأجزاء القديمة، وسماع ورد يومي يثبّت المحفوظ.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>اللي بيدخل مع الطالب في التطبيق</h2>
+      <p class="sub">أدوات بتخدم الحفظ، مش بس بتعرض المحتوى.</p>
+      <ul class="feat">
+        <li><b>المصحف</b> بأربع طبعات، مع تكبير الخط والزوم بإصبعين، وقراءة من غير نت بعد أول تحميل للصفحة.</li>
+        <li><b>التفسير</b> مكتوب ومسموع لكل آية، مع الإعراب.</li>
+        <li><b>التسميع</b> بكلمات بتتغطى، ولو غلطت تدوس على الكلمة عشان تتعلمها.</li>
+        <li><b>الاستماع</b> للقارئ مع التكرار والسرعة اللي تناسبك.</li>
+        <li><b>المتابعة</b>: الحضور والغياب، والتقرير الأسبوعي، ورصيد الحصص.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="how" class="band">
+    <div class="wrap">
+      <h2>كيف تبدأ</h2>
+      <p class="sub">أربع خطوات، وبعدها الطالب داخل الحلقة.</p>
+      <div class="cards four">
+        <div class="card"><span class="num">١</span><h3>كلّمنا</h3><p>ابعت لنا على رقم الأكاديمية، وهنرد عليك ونحدد معاك ميعاد.</p></div>
+        <div class="card"><span class="num">٢</span><h3>تحديد المستوى</h3><p>المعلم بيسمع الطالب ويحدد مستواه الحقيقي، لا اللي في الورق.</p></div>
+        <div class="card"><span class="num">٣</span><h3>خطة ومواعيد</h3><p>بنكتب الخطة والمواعيد الأسبوعية، وبتتسجّل في حساب الطالب.</p></div>
+        <div class="card"><span class="num">٤</span><h3>دخول ومتابعة</h3><p>الطالب وولي الأمر بيدخلوا بحسابهم، والتقرير بيوصل أسبوعيًا.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>التطبيق على الموبايل</h2>
+      <p class="sub">نزّل التطبيق مرة واحدة، وبعدها أي تحديث بيوصلك من جوّاه من غير ما تنزّله تاني.</p>
+      <div class="cards two">
+        <div class="card">
+          <h3>تطبيق المصحف</h3>
+          <p>المصحف والتفسير والتسميع والاستماع، ويشتغل من غير نت بعد أول فتح للصفحة.</p>
+          <p style="margin-top:10px"><a class="btn pri" href="download.html">تحميل من صفحة التحميل</a></p>
+        </div>
+        <div class="card">
+          <h3>تطبيق الأكاديمية</h3>
+          <p>الحضور والتقارير والحصص ورصيد الحصص للطالب وولي الأمر، من الموبايل.</p>
+          <p style="margin-top:10px"><a class="btn ghost" href="download-academy.html">تحميل تطبيق الأكاديمية</a></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <h2>أسئلة شائعة</h2>
+      <p class="sub">لو سؤالك مش هنا، كلّمنا على رقم الأكاديمية وهنوضحه لك.</p>
+      <details><summary>الحلقة فردية ولا مجموعة؟</summary><p>الحلقة فردية بين المعلم والطالب، بمواعيد ثابتة في الأسبوع، وفي حالات بيتم جمع الأخوات أو الإخوة في نفس الحلقة.</p></details>
+      <details><summary>هل الحفظ إجباري من أول يوم؟</summary><p>لأ. أول خطوة تحديد المستوى، وبعدها الخطة بتتكتب على قد الطالب: في ناس بتبدأ من التلاوة الصحيحة قبل الحفظ.</p></details>
+      <details><summary>إزاي ولي الأمر يتابع؟</summary><p>بيبقى لولي الأمر حساب خاص بيه، بيدخل منه ويشوف حضور ابنه والتقرير والتقدم، من غير ما يسأل كل يوم.</p></details>
+      <details><summary>التطبيق بيشتغل من غير نت؟</summary><p>المصحف بعد أول فتح للصفحة بيشتغل من غير نت، والتفسير والصوت ممكن تنزّلهم مقدمًا. اللي محتاج نت دايمًا هو التحديثات والحصص الجديدة.</p></details>
+      <details><summary>المواعيد بتتغير؟</summary><p>بتتظبط مع المعلم، وأي تعديل في الجدول بيتسجّل في حساب الطالب عشان يفضل واضح للطالب وولي الأمر.</p></details>
+    </div>
+  </section>
+
+  <div class="band">
+    <div class="wrap inner">
+      <h2>عندك حساب بالفعل؟</h2>
+      <p class="sub" style="margin-bottom:16px">ادخل من هنا، وهتوصل للوحة حسابك على طول.</p>
+      <a class="btn pri" href="./">دخول</a>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="flinks">
+      <a href="./">دخول</a>
+      <a href="download.html">تحميل التطبيق</a>
+      <a href="privacy.html">سياسة الخصوصية</a>
+      <a href="terms.html">الشروط</a>
+    </div>
+    <div class="copy">أكاديمية بدران لإتقان القرآن</div>
+  </div>
+</footer>
+
+<script>
+  /* A visitor who already has a session belongs in the app, not here. */
+  try {
+    var k = Object.keys(localStorage);
+    for (var i = 0; i < k.length; i++) if (/^sb-.*-auth-token$/.test(k[i])) { location.replace('./'); break; }
+  } catch (e) {}
+</script>
+</body>
+</html>
