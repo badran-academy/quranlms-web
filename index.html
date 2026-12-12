@@ -3,19 +3,6 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>
-      /* Visitor with no session goes to the public landing page; a signed-in user boots the app as before.
-         Any app-specific entry (mushaf, signup link, paper trial, a page deep link) is left alone. */
-      (function () {
-        try {
-          var q = location.search || '';
-          if (/[?&](app|s|signup|paper|page|login)=/.test(q)) return;
-          var k = Object.keys(localStorage), i;
-          for (i = 0; i < k.length; i++) if (/^sb-.*-auth-token$/.test(k[i])) return;
-          location.replace('landing.html');
-        } catch (e) {}
-      })();
-    </script>
     <link rel="preload" as="image" href="icon-192.png" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="preconnect" href="https://cepwwgtnfefljgwmrwma.supabase.co" crossorigin />
@@ -106,7 +93,7 @@
         }, 12000);
       })();
     </script>
-    <script type="module" crossorigin src="./assets/index-v190.js"></script>
+    <script type="module" crossorigin src="./assets/index-v191.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BLXQ4ufn.js">
     <link rel="modulepreload" crossorigin href="./assets/vendor-react-D0RUMPTR.js">
     <link rel="modulepreload" crossorigin href="./assets/vendor-supabase-CJ_NMJDM.js">
@@ -132,7 +119,7 @@
 </style>
 </head>
   
-  <body><div id="root"><div id="splash"><img src="icon-192.png" alt="" width="84" height="84"><b>أكاديمية بدران</b><i></i></div></div><script src="./assets/qb-ui.js?v=190"></script>
+  <body><div id="root"><div id="splash"><img src="icon-192.png" alt="" width="84" height="84"><b>أكاديمية بدران</b><i></i></div></div><script src="./assets/qb-ui.js?v=191"></script>
     <script>
       /* Inside the app (Capacitor WebView) the native splash is already on screen, so the web splash is a second
          image in a row and only delays the app. Hide it there; the browser keeps it. Hidden, not removed: the
