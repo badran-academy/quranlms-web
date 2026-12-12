@@ -857,13 +857,27 @@
       fr.style.setProperty('height', QB_FH + 'px', 'important');
       fr.style.setProperty('bottom', 'auto', 'important');
       var availW = fr.clientWidth || fr.getBoundingClientRect().width;
-      var availH = QB_FH - (z.offsetTop || 0);
+      var off = z.offsetTop || 0;
+      /* The reading bar is drawn over the top of the frame. Reserve its height so the page starts *under* the
+       * bar instead of behind it (his report: the bar covered the page's first line). With the bar collapsed or
+       * absent its height is 0 and bandTop === off, which is exactly the old behaviour. */
+      var barH = 0;
+      try {
+        var bar = document.querySelector('[data-bar="1"]');
+        if (bar) {
+          var br = bar.getBoundingClientRect();
+          if (br.height > 4) barH = Math.max(0, Math.round(br.bottom - fr.getBoundingClientRect().top));
+        }
+      } catch (e8) {}
+      var bandTop = Math.max(off, barH);
+      var availH = QB_FH - bandTop;
+      if (!(availH > 100)) { bandTop = off; availH = QB_FH - off; }
       if (!(availH > 100)) availH = QB_FH;
       /* one scale, the smaller of the two fits, centred: a wider or shorter phone letterboxes the page instead of
        * re-laying it out, and the keyboard (which cannot change QB_FH) can only cover it */
       var sc = Math.min(availW / QB_W0, availH / QB_H0);
       if (!(sc > 0.2 && sc < 4)) sc = 1;
-      var tx = (availW - QB_W0 * sc) / 2, ty = (availH - QB_H0 * sc) / 2;
+      var tx = (availW - QB_W0 * sc) / 2, ty = (bandTop - off) + (availH - QB_H0 * sc) / 2;
       /* the page's own box is left to the app: it re-fits each page (a page that opens a surah carries a banner
        * and has 19px less room), and the frozen frame height is what stops the keyboard, the bar or the footer
        * from changing that fit. Pinning the box height here made twelve pages spill their last line. */
