@@ -93,7 +93,7 @@
         }, 12000);
       })();
     </script>
-    <script type="module" crossorigin src="./assets/index-v194.js"></script>
+    <script type="module" crossorigin src="./assets/index-v195.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BLXQ4ufn.js">
     <link rel="modulepreload" crossorigin href="./assets/vendor-react-D0RUMPTR.js">
     <link rel="modulepreload" crossorigin href="./assets/vendor-supabase-CJ_NMJDM.js">
@@ -104,24 +104,27 @@
     <link rel="modulepreload" crossorigin href="./assets/autocache-v155.js">
     <link rel="stylesheet" crossorigin href="./assets/index-C42rmgmg.css">
   <style id="hdrfit">
-/* Phone header fit: one compact row — menu, academy name (up to two lines) with the role under it, then the actions. */
+/* Phone header fit: one compact row — menu, academy name with the role under it, then the actions at one size. */
 @media (max-width:600px){
   .top{flex-wrap:nowrap;row-gap:0;column-gap:4px;padding:8px;align-items:center;align-content:center}
   .top::before{display:none}
   .top>.menubtn,.top>.brandlogo{order:0;flex:0 0 auto}
-  .top>.brandcol{order:0;flex:0 1 auto;min-width:0;overflow:hidden}
+  .top>.brandcol{order:0;flex:1 1 auto;min-width:104px;overflow:hidden}
   .top>*:not(.menubtn):not(.brandcol):not(.brandlogo){order:0;flex:0 0 auto}
-  .top h1{font-size:15px;line-height:1.15;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
-  .top .roleline{font-size:12px}
-  .top button{padding:4px 6px;font-size:13px}
-  .top .topicon{padding:6px 7px!important;min-width:38px;min-height:38px}
-  .top .topicon svg{width:23px;height:23px}
-  .top .nightbtn{min-width:36px;min-height:38px}
+  .top h1{font-size:15px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .top .roleline{font-size:11px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;opacity:.9}
+  /* one size for every control in the row */
+  .top>.menubtn,.top .topicon,.top .nightbtn,.top>span:not(.brandcol){
+    height:36px;min-height:36px;min-width:36px;padding:0 9px;border-radius:9px;
+    display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;font-size:13px;line-height:1}
+  .top .topicon{padding:0 8px!important}
+  .top .topicon svg{width:19px;height:19px}
+  .top>span:not(.brandcol){gap:3px}
 }
 </style>
 </head>
   
-  <body><div id="root"><div id="splash"><img src="icon-192.png" alt="" width="84" height="84"><b>أكاديمية بدران</b><i></i></div></div><script src="./assets/qb-ui.js?v=194"></script>
+  <body><div id="root"><div id="splash"><img src="icon-192.png" alt="" width="84" height="84"><b>أكاديمية بدران</b><i></i></div></div><script src="./assets/qb-ui.js?v=195"></script>
     <script>
       /* Inside the app (Capacitor WebView) the native splash is already on screen, so the web splash is a second
          image in a row and only delays the app. Hide it there; the browser keeps it. Hidden, not removed: the
