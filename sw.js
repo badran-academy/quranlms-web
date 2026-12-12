@@ -1,8 +1,8 @@
 // Offline-friendly cache: hashed static files are cached forever (fast repeat loads on a weak connection).
 // The page shell is served from the saved copy and refreshed in the background. Database data is never cached.
 // Shell and hashed bundles are cached separately, so an app update only drops the tiny shell and keeps the big unchanged bundles (see main.jsx).
-const SHELL = 'qlms-shell-v195'
-const ASSETS = 'qlms-assets-v195'
+const SHELL = 'qlms-shell-v196'
+const ASSETS = 'qlms-assets-v196'
 // Printed edition page images: kept in their own cache so an app update never wipes a downloaded edition.
 const PAPER = 'qb-paper-v1'
 // Save the page shell at install, so a later open never has to wait for the network (slow LTE used to end on the "no connection" screen).
