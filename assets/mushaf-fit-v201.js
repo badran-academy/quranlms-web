@@ -262,7 +262,7 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
     document.head.appendChild(st);
     var box = document.createElement('div');
     box.setAttribute('data-trial', '1');
-    box.style.cssText = 'position:fixed;z-index:2147483000;background:#fff;pointer-events:auto;background-repeat:no-repeat;background-position:center top';
+    box.style.cssText = 'position:fixed;z-index:2147483000;background:#fff;pointer-events:auto;background-repeat:no-repeat;background-position:center center';
     var seen = {};
     function fit(u, r, done) {
       var key = u + '@' + Math.round(r.width) + 'x' + Math.round(r.height);
