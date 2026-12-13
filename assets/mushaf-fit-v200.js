@@ -256,14 +256,13 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
    Off unless ?paper=trial is in the URL, so every other page and mode is untouched. */
 (function () {
   try {
-    if (!/[?&]paper=trial/.test(location.search)) return;
+    if (localStorage.getItem('qb_img') !== '1') return;
     var st = document.createElement('style');
-    st.textContent = '[data-qbc] [data-paper]{display:none!important}[data-qbc] > *{visibility:hidden!important}' +
-      '#qb-pfoot{display:none!important}[data-frame="1"]{bottom:0!important}';
+    st.textContent = '[data-qbc] > *{visibility:hidden!important}';
     document.head.appendChild(st);
     var box = document.createElement('div');
     box.setAttribute('data-trial', '1');
-    box.style.cssText = 'position:fixed;z-index:2147483000;background:#fff;pointer-events:auto;background-repeat:no-repeat;background-position:center';
+    box.style.cssText = 'position:fixed;z-index:2147483000;background:#fff;pointer-events:auto;background-repeat:no-repeat;background-position:center top';
     var seen = {};
     function fit(u, r, done) {
       var key = u + '@' + Math.round(r.width) + 'x' + Math.round(r.height);
@@ -278,20 +277,8 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
       im.src = u;
     }
     function tick() {
-      var fr = document.querySelector('[data-frame="1"]');
-      if (fr) {
-        var ft = Math.max(0, Math.round(fr.getBoundingClientRect().top));
-        fr.style.setProperty('height', (window.innerHeight - ft) + 'px', 'important');
-        fr.style.setProperty('bottom', '0', 'important');
-      }
       var host = document.querySelector('[data-qbc]');
       if (!host) return;
-      /* the bar is gone, so give its height to the page itself: the app pins the page box to the old size */
-      var top0 = host.getBoundingClientRect().top;
-      if (top0 > 0 && top0 < 200) {
-        var want = Math.round(window.innerHeight - top0);
-        if (Math.abs(host.getBoundingClientRect().height - want) > 2) host.style.setProperty('height', want + 'px', 'important');
-      }
       var r = host.getBoundingClientRect();
       if (!(r.width > 40 && r.height > 40)) return;
       var n = parseInt(host.getAttribute('data-qbc'), 10) || 1;
@@ -299,7 +286,7 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
       box.style.left = r.left + 'px'; box.style.top = r.top + 'px';
       box.style.width = r.width + 'px'; box.style.height = r.height + 'px';
       if (!box.parentNode) document.body.appendChild(box);
-      var app = './pages/app/p' + p3 + '.webp?v=183', scan = './pages/madinah-1441/p' + p3 + '.webp';
+      var app = './pages/app/p' + p3 + '.webp?v=200', scan = './pages/madinah-1441/p' + p3 + '.webp';
       fit(app, r, function (m) {
         if (m) { box.style.backgroundImage = 'url("' + app + '")'; box.style.backgroundSize = m.size; return; }
         box.style.backgroundImage = 'url("' + scan + '")';
@@ -336,5 +323,37 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
     setInterval(tick, 400);
     window.addEventListener('load', tick);
     window.addEventListener('resize', function () { setTimeout(tick, 80); });
+  } catch (e) {}
+})();
+
+
+/* printed-page image mode: a real choice in the mushaf menu, off by default.
+   The page is drawn from pages/app/pNNN.webp; the text rendering stays the default and
+   nothing else on the screen changes - the bar, the page row, audio and the slider are
+   the app's own and are left alone. */
+(function () {
+  try {
+    if (!/[?&]app=mushaf/.test(location.search)) return;
+    var KEY = 'qb_img';
+    function on() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
+    function inject() {
+      try {
+        if (document.getElementById('qb-imgitem')) return;
+        var items = [].slice.call(document.querySelectorAll('.qb-item'));
+        if (!items.length) return;
+        var b = document.createElement('button');
+        b.id = 'qb-imgitem';
+        b.type = 'button';
+        b.className = items[items.length - 1].className;
+        b.textContent = on() ? '📜 عرض الصفحة كنص' : '🖼 عرض الصفحة كصورة';
+        b.addEventListener('click', function () {
+          try { localStorage.setItem(KEY, on() ? '0' : '1'); } catch (e) {}
+          location.reload();
+        });
+        items[items.length - 1].parentNode.appendChild(b);
+      } catch (e) {}
+    }
+    setInterval(inject, 600);
+    setTimeout(inject, 1200);
   } catch (e) {}
 })();
