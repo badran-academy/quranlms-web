@@ -81,12 +81,15 @@
       var by={}; (ps||[]).forEach(function(p){ by[p.id]=p; });
       var out=msgs.map(function(m){
         var mine=m.sender_id===myId, other=mine?m.recipient_id:m.sender_id;
-        var p=by[other]||{}, name=p.full_name||'بدون اسم', phone=(p.phone||'').replace(/[^0-9]/g,'');
+        var p=by[other]||{}, name=p.full_name||'بدون اسم', phone=waNumber(p.phone);
         var t=new Date(m.created_at).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
         var body=(m.body||'').trim();
         if(!body) body = m.audio_path ? '🎤 رسالة صوتية' : (m.image_path ? '📷 صورة' : '');
-        var text=(mine?'':'')+body;
-        var wa=phone? '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/'+phone+'?text='+encodeURIComponent(text)+'">واتساب</a>' : '';
+        // A draft carries our own words only, and never a complaint's text.
+        // An inbound row opens an empty draft so the supervisor writes the reply.
+        var text=(mine && !m.is_complaint) ? body : '';
+        var waHref='https://wa.me/'+(phone?phone:'')+(text?'?text='+encodeURIComponent(text):'');
+        var wa='<a class="wa" target="_blank" rel="noopener" href="'+waHref+'">واتساب</a>';
         var cp='<button data-copy="'+encodeURIComponent(text)+'">نسخ</button>';
         return '<div class="msg"><div class="top"><span class="who">'+esc(name)+'</span>'
           +'<span class="pill '+(mine?'out':'in')+'">'+(mine?'منك':'إليك')+'</span>'
@@ -104,6 +107,18 @@
       });
     });
   }).catch(function(e){ fail('تعذر تحميل الرسائل: '+esc(e.message||'')); });
+  // International form for wa.me, or '' when the stored number cannot be read confidently.
+  // Local Egyptian numbers start with 0 and become 20 + the rest; 20/+20 stay; anything else
+  // opens WhatsApp with no recipient rather than a wrong one.
+  function waNumber(raw){
+    var d=String(raw==null?'':raw).replace(/[^0-9]/g,'');
+    if(!d) return '';
+    if(d.indexOf('00')===0) d=d.slice(2);
+    if(d.charAt(0)==='0') d='20'+d.slice(1);
+    else if(d.indexOf('20')!==0) return '';
+    if(d.length<11||d.length>15) return '';
+    return d;
+  }
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
 })();
 </script>
