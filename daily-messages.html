@@ -88,8 +88,10 @@
         // A draft carries our own words only, and never a complaint's text.
         // An inbound row opens an empty draft so the supervisor writes the reply.
         var text=(mine && !m.is_complaint) ? body : '';
-        var waHref='https://wa.me/'+(phone?phone:'')+(text?'?text='+encodeURIComponent(text):'');
-        var wa='<a class="wa" target="_blank" rel="noopener" href="'+waHref+'">واتساب</a>';
+        // No number, or one that cannot be read confidently: no button at all. نسخ stays on every row.
+        var wa='';
+        if(phone){ var waHref='https://wa.me/'+phone+(text?'?text='+encodeURIComponent(text):'');
+          wa='<a class="wa" target="_blank" rel="noopener" href="'+waHref+'">واتساب</a>'; }
         var cp='<button data-copy="'+encodeURIComponent(text)+'">نسخ</button>';
         return '<div class="msg"><div class="top"><span class="who">'+esc(name)+'</span>'
           +'<span class="pill '+(mine?'out':'in')+'">'+(mine?'منك':'إليك')+'</span>'
