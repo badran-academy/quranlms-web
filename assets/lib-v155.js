@@ -24,7 +24,7 @@ import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{i as t,t as n}from"./v
       var anchor = null;
       for (var i = 0; i < nodes.length; i++) {
         var t = (nodes[i].textContent || '').replace(/\s+/g, ' ').trim();
-        if (t === 'الحصص' || t === 'الطلاب' || t === 'الحضور') { anchor = nodes[i]; break; }
+        if (/الحصص|الطلاب|الحضور والغياب/.test(t)) { anchor = nodes[i]; break; }
       }
       if (!anchor) return;
       var row = anchor;
