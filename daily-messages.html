@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>رسائل النهارده — أكاديمية بدران</title>
+<style>
+  :root{--bg:#f3eee4;--card:#fffdf5;--ink:#14532d;--muted:#4b5563;--line:#d9d2bf;--pri:#15803d}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:#1f2937;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+  header{position:sticky;top:0;background:var(--ink);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px;z-index:5}
+  header h1{font-size:17px;margin:0;font-weight:800}
+  header .sub{font-size:12px;opacity:.85;margin-inline-start:auto}
+  main{padding:12px;max-width:720px;margin:0 auto}
+  .note{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--muted);margin-bottom:12px;line-height:1.6}
+  .msg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+  .msg .top{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-bottom:6px}
+  .msg .who{font-weight:800;color:var(--ink);font-size:14px}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
+  .pill.out{background:#e7f5ec;color:#14532d;border-color:#b7e0c5}
+  .pill.in{background:#fff7e6;color:#7a5b00;border-color:#f0dcae}
+  .body{font-size:15px;line-height:1.8;white-space:pre-wrap;word-break:break-word}
+  .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .acts a,.acts button{font:inherit;font-size:13px;padding:8px 12px;border-radius:10px;border:1px solid var(--pri);background:#fff;color:var(--pri);text-decoration:none;cursor:pointer}
+  .acts a.wa{background:var(--pri);color:#fff}
+  .empty{text-align:center;color:var(--muted);padding:28px 10px;font-size:14px}
+  .err{background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;border-radius:12px;padding:10px 12px;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>📨 رسائل النهارده</h1>
+  <span class="sub" id="date"></span>
+</header>
+<main>
+  <div class="note" id="note">
+    الرسائل اللي اتبادلت النهارده في محادثاتك. زرار «واتساب» بيفتح واتساب على تليفونك بنفس النص، عشان تبعتها لولي الأمر اللي مش بيفتح التطبيق. الموقع مش بيبعت حاجة لوحده.
+  </div>
+  <div id="list"><div class="empty">جارٍ التحميل…</div></div>
+</main>
+<script>
+(function(){
+  var REF='cepwwgtnfefljgwmrwma', KEY='sb_publishable_DMd9EaBCYomsCtVw2Xfv7g_u66hJ01q', BASE='https://'+REF+'.supabase.co';
+  var list=document.getElementById('list'), note=document.getElementById('note');
+  var d=new Date(); document.getElementById('date').textContent = d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
+  function fail(msg){ list.innerHTML='<div class="err">'+msg+'</div>'; }
+  function session(){
+    try{
+      for(var i=0;i<localStorage.length;i++){
+        var k=localStorage.key(i);
+        if(/^sb-.*-auth-token$/.test(k)){
+          var v=JSON.parse(localStorage.getItem(k)||'null');
+          if(v&&v.access_token) return v;
+          if(v&&v.currentSession&&v.currentSession.access_token) return v.currentSession;
+        }
+      }
+    }catch(e){}
+    return null;
+  }
+  function me(){
+    try{ var m=JSON.parse(localStorage.getItem('lastme')||'null'); if(m&&m.me) return m; }catch(e){}
+    return null;
+  }
+  var s=session();
+  if(!s){ fail('مفيش جلسة مفتوحة. افتح التطبيق وسجّل الدخول، وبعدها ارجع للصفحة دي.'); return; }
+  var H={'apikey':KEY,'authorization':'Bearer '+s.access_token,'content-type':'application/json'};
+  var myId=(me()&&me().me.id)||(s.user&&s.user.id);
+  var start=new Date(); start.setHours(0,0,0,0);
+  var iso=start.toISOString();
+  function get(path){ return fetch(BASE+'/rest/v1/'+path,{headers:H}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }); }
+  var qs='messages?select=id,sender_id,recipient_id,body,created_at,is_complaint,audio_path,image_path'
+    +'&created_at=gte.'+encodeURIComponent(iso)
+    +'&or=(sender_id.eq.'+myId+',recipient_id.eq.'+myId+')'
+    +'&order=created_at.desc&limit=200';
+  get(qs).then(function(msgs){
+    msgs=msgs||[];
+    if(!msgs.length){ list.innerHTML='<div class="empty">مفيش رسائل النهارده.</div>'; return; }
+    var ids={}; msgs.forEach(function(m){ ids[m.sender_id===myId?m.recipient_id:m.sender_id]=1; });
+    var idl=Object.keys(ids);
+    return get('profiles?select=id,full_name,phone&id=in.('+idl.join(',')+')').then(function(ps){
+      var by={}; (ps||[]).forEach(function(p){ by[p.id]=p; });
+      var out=msgs.map(function(m){
+        var mine=m.sender_id===myId, other=mine?m.recipient_id:m.sender_id;
+        var p=by[other]||{}, name=p.full_name||'بدون اسم', phone=(p.phone||'').replace(/[^0-9]/g,'');
+        var t=new Date(m.created_at).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+        var body=(m.body||'').trim();
+        if(!body) body = m.audio_path ? '🎤 رسالة صوتية' : (m.image_path ? '📷 صورة' : '');
+        var text=(mine?'':'')+body;
+        var wa=phone? '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/'+phone+'?text='+encodeURIComponent(text)+'">واتساب</a>' : '';
+        var cp='<button data-copy="'+encodeURIComponent(text)+'">نسخ</button>';
+        return '<div class="msg"><div class="top"><span class="who">'+esc(name)+'</span>'
+          +'<span class="pill '+(mine?'out':'in')+'">'+(mine?'منك':'إليك')+'</span>'
+          +'<span>'+t+'</span>'+(m.is_complaint?'<span class="pill in">شكوى</span>':'')+'</div>'
+          +'<div class="body">'+esc(body)+'</div><div class="acts">'+cp+wa+'</div></div>';
+      }).join('');
+      list.innerHTML=out;
+      list.querySelectorAll('button[data-copy]').forEach(function(b){
+        b.addEventListener('click',function(){
+          var v=decodeURIComponent(b.getAttribute('data-copy'));
+          (navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(function(){
+            b.textContent='اتنسخ ✓'; setTimeout(function(){b.textContent='نسخ';},1500);
+          }).catch(function(){ b.textContent='اختار النص وانسخه'; });
+        });
+      });
+    });
+  }).catch(function(e){ fail('تعذر تحميل الرسائل: '+esc(e.message||'')); });
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+})();
+</script>
+</body>
+</html>
