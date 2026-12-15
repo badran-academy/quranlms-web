@@ -9,6 +9,20 @@ Rollback for every web deploy is the same shape: put back the previous sw cache 
 the previous `?v=` in index.html (old chunk files stay served, nothing is deleted), then
 reload twice so the new service worker takes over.
 
+## DB change — 15 Dec 2026, ~13:44 EET (policies + price-note revision)
+academies.policies for the REAL academy 58c51a38-… now holds, verbatim from Mohamed (15 Dec 13:40 / 13:43):
+- absence: «الأكاديمية غير ملتزمة بتعويض الحصة التي يغيبها الطالب، وملتزمة بتعويض الحصة التي يعتذر فيها المعلم.»
+- curriculum (new key): «لا نلتزم بأي مناهج خارجية، ونسير مع الطالب على حسب مستواه وليس على حسب منهجه الخارجي.»
+The settings screen only has three policy fields (absence / makeup / payment), so `curriculum` is stored but has
+no editor yet - adding a field for it is work, not a decision.
+academy_prices note for «الاشتراك الشهري» revised to «شهريًا — الحصة نصف ساعة، وعدد حصص الحفظ والمراجعة بيحدده
+المدير لكل طالب حسب مستواه» after his 13:41 correction: 2 hifz + 2 muraja'a per week is the usual case, not a
+fixed rule, and the academy sets it per student. No 2+2 is hardcoded and no 300÷8 calculation exists anywhere.
+Verified: both policy strings read back from the DB, and the live registration page ?register=bd071eaff49f
+renders the revised note (screenshot /downloads/cloud-browser-20261215-114453.png).
+Rollback: update academies set policies = '{"makeup":"","absence":"","payment":""}'::jsonb where id='58c51a38-8524-4797-9887-2030747d3916';
+          update academy_prices set note='حصتان حفظ + حصتان مراجعة كل أسبوع، الحصة نصف ساعة' where id='2021e503-f6b5-4fed-b89d-db6222966bff';
+
 ## DB change — 15 Dec 2026, ~13:37 EET (real academy price list)
 Inserted 3 rows into academy_prices for the REAL academy 58c51a38-8524-4797-9887-2030747d3916, group eg,
 currency EGP: «الاشتراك الشهري» 700 (note: حصتان حفظ + حصتان مراجعة كل أسبوع، الحصة نصف ساعة), «الحفظ» 400
