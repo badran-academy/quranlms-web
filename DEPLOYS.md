@@ -9,6 +9,31 @@ Rollback for every web deploy is the same shape: put back the previous sw cache 
 the previous `?v=` in index.html (old chunk files stay served, nothing is deleted), then
 reload twice so the new service worker takes over.
 
+## DB change — 15 Dec 2026, ~13:47 EET (price card rewritten in Mohamed's own words)
+Replaced the real academy's academy_prices eg rows with his verbatim wording, in this order:
+1 السعر بالشهر / 700 EGP / note «سواء الشهر ١٦ حصة أو يزيد.»
+2 برنامج الأسبوع / no amount / note «حصتين حفظ + حصتين مراجعة. مدة الحصة نصف ساعة.»
+3 مقسمة كالآتي / no amount / note «٤٠٠ للحفظ، ٣٠٠ للمراجعة. وكلما زادت حصص الحفظ أو المراجعة زادت على هذا القياس.»
+4 عدد حصص المراجعة / no amount / note «الأكاديمية هي من تحدد عدد حصص المراجعة على حسب مستوى الطالب وكمية الحفظ.»
+5 «مفيش برنامج من غير مراجعة.» (title only, no amount, no note)
+Also added policies.review_required = «مفيش برنامج من غير مراجعة.» - policies now hold absence, curriculum,
+parents, review_required (makeup and payment still empty).
+Verified: the live registration page ?register=bd071eaff49f renders all five blocks in full with no clipping
+(screenshot /downloads/cloud-browser-20261215-114754.png); the card grew in height rather than shortening his text.
+Rollback: delete from academy_prices where academy_id='58c51a38-8524-4797-9887-2030747d3916'; then re-insert the
+six earlier rows recorded in the 13:46 entry, or the three original rows recorded in the 13:37 entry.
+          update academies set policies = policies - 'review_required' where id='58c51a38-8524-4797-9887-2030747d3916';
+Still to build (not done): settings fields for curriculum/parents/review_required, parent screen read-only,
+«تعويضي» restricted to teacher apology, and blocking a plan with no muraja'a.
+
+## DB change — 15 Dec 2026, ~13:46 EET (fourth policy: parents)
+academies.policies.parents added for the real academy, from Mohamed 15 Dec 13:45: «قرار كمية الحفظ والمراجعة
+للأكاديمية وحدها، ولا شأن لولي الأمر بتحديدها؛ فكل طالب يمشي على حسب مستواه.» The four policies now stored are
+absence, curriculum, parents (and makeup/payment still empty).
+Still to build (not done this run): a settings field for `curriculum` and `parents`, parent screen read-only
+enforcement, and restricting «تعويضي» to the teacher-apology case only.
+Rollback: update academies set policies = policies - 'parents' where id='58c51a38-8524-4797-9887-2030747d3916';
+
 ## DB change — 15 Dec 2026, ~13:44 EET (policies + price-note revision)
 academies.policies for the REAL academy 58c51a38-… now holds, verbatim from Mohamed (15 Dec 13:40 / 13:43):
 - absence: «الأكاديمية غير ملتزمة بتعويض الحصة التي يغيبها الطالب، وملتزمة بتعويض الحصة التي يعتذر فيها المعلم.»
