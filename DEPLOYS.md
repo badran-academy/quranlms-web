@@ -9,6 +9,18 @@ Rollback for every web deploy is the same shape: put back the previous sw cache 
 the previous `?v=` in index.html (old chunk files stay served, nothing is deleted), then
 reload twice so the new service worker takes over.
 
+## DB change — 15 Dec 2026, ~19:22 EET (seventh policy: repeated unexcused absence)
+Added Mohamed's seventh policy verbatim: «إذا تكرر غياب الطالب عن الحصة بدون اعتذار قبلها بفترة يتم فصله.»
+- academy_prices row 7 for the real academy (title only, no amount, no note), so it shows as its own line at the
+  bottom of the الأسعار card, directly under the dismissal line - not merged with the absence policy.
+- academies.policies.repeated_absence holds the same sentence, kept separate from policies.absence on purpose:
+  absence = no make-up for a missed session; repeated_absence = dismissal after repeated absences without notice.
+Policies now hold: absence, curriculum, parents, review_required, dismissal, repeated_absence (makeup/payment empty).
+Verified: live ?register=bd071eaff49f renders the line in full under the dismissal line, nothing clipped
+(screenshot /downloads/cloud-browser-20261215-172320.png).
+Rollback: delete from academy_prices where academy_id='58c51a38-8524-4797-9887-2030747d3916' and title like 'إذا تكرر غياب%';
+          update academies set policies = policies - 'repeated_absence' where id='58c51a38-8524-4797-9887-2030747d3916';
+
 ## DB change — 15 Dec 2026, ~18:40 EET (sixth policy: dismissal)
 Added Mohamed's sixth policy verbatim, no rewording: «يتم فصل أي طالب غير ملتزم أو مستهتر بالحصة»
 - academy_prices row 6 for the real academy (title only, no amount, no note) so it shows at the bottom of the
