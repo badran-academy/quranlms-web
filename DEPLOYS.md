@@ -9,6 +9,20 @@ Rollback for every web deploy is the same shape: put back the previous sw cache 
 the previous `?v=` in index.html (old chunk files stay served, nothing is deleted), then
 reload twice so the new service worker takes over.
 
+## DB change — 15 Dec 2026, ~13:37 EET (real academy price list)
+Inserted 3 rows into academy_prices for the REAL academy 58c51a38-8524-4797-9887-2030747d3916, group eg,
+currency EGP: «الاشتراك الشهري» 700 (note: حصتان حفظ + حصتان مراجعة كل أسبوع، الحصة نصف ساعة), «الحفظ» 400
+(note: من الاشتراك الشهري), «المراجعة» 300 (note: من الاشتراك الشهري). Numbers are Mohamed's own, sent 15 Dec
+13:35 EET: 700 a month whatever the session count, split 400 hifz / 300 muraja'a. No per-session price, no
+per-session calculator, and no "سعر الحصة" field anywhere - he rejected 50/37.5 as prices.
+The real academy had no academy_prices rows before, so its registration page showed no price card; it now
+shows the للمصريين card. The intl (USD) group is left empty because he gave EGP numbers only.
+Verified: the live registration page ?register=bd071eaff49f renders the card with 700 / 400 / 300 ج.م
+(screenshot /downloads/cloud-browser-20261215-113914.png), and the admin list reads back the same three rows.
+Rollback: delete from academy_prices where id in
+('2021e503-f6b5-4fed-b89d-db6222966bff','045ebe6f-ed5c-4998-a0c1-b39ae780f570','416a6e8d-ea08-4c06-be52-0d4268ace859');
+The real academy has 8 students, 0 student_fees rows and 0 invoices, so no student plan was touched.
+
 ## Credential rotation — 15 Dec 2026, ~11:29 EET (test academy admin 483cf3b2…)
 Change: rotated the test-academy admin password that was exposed in a report on 14 Dec. The Supabase
 dashboard's user panel has no direct "set password" control (only "Send password recovery"), so the
