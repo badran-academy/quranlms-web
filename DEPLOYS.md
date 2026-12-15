@@ -9,6 +9,17 @@ Rollback for every web deploy is the same shape: put back the previous sw cache 
 the previous `?v=` in index.html (old chunk files stay served, nothing is deleted), then
 reload twice so the new service worker takes over.
 
+## DB change — 15 Dec 2026, ~18:40 EET (sixth policy: dismissal)
+Added Mohamed's sixth policy verbatim, no rewording: «يتم فصل أي طالب غير ملتزم أو مستهتر بالحصة»
+- academy_prices row 6 for the real academy (title only, no amount, no note) so it shows at the bottom of the
+  الأسعار card on the registration page - the only place that shows academy policy to families today.
+- academies.policies.dismissal holds the same sentence for the settings/policies side.
+Policies now hold: absence, curriculum, parents, review_required, dismissal (makeup and payment still empty).
+Verified: live ?register=bd071eaff49f renders the line in full at the bottom of the card, nothing clipped
+(screenshot /downloads/cloud-browser-20261215-164059.png).
+Rollback: delete from academy_prices where academy_id='58c51a38-8524-4797-9887-2030747d3916' and title like 'يتم فصل%';
+          update academies set policies = policies - 'dismissal' where id='58c51a38-8524-4797-9887-2030747d3916';
+
 ## DB change — 15 Dec 2026, ~13:47 EET (price card rewritten in Mohamed's own words)
 Replaced the real academy's academy_prices eg rows with his verbatim wording, in this order:
 1 السعر بالشهر / 700 EGP / note «سواء الشهر ١٦ حصة أو يزيد.»
