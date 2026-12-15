@@ -9,6 +9,26 @@ Rollback for every web deploy is the same shape: put back the previous sw cache 
 the previous `?v=` in index.html (old chunk files stay served, nothing is deleted), then
 reload twice so the new service worker takes over.
 
+## v209 — 15 Dec 2026, ~11:05 EET (item 5 step 1 — claim injector defect fix)
+Change: new file assets/claim-v209.js, the same guarded injector as v208 with the success line gated on
+the call result. «وصلنا طلبك، هنرجعلك.» is shown only after the RPC returns ok; any failure (thrown fetch,
+non-2xx, or {"ok":false}) leaves the button in place, re-enabled, and sets «مقدرناش نسجّل طلبك، جرّب تاني.».
+It still fires only on the exact «الرقم ده متسجل قبل كده» text and still disables the button on the first tap.
+Deploy: assets/claim-v209.js committed, sw.js to qlms-shell-v209 / qlms-assets-v209, index.html to ?v=209
+with the script tag pointing at claim-v209.js, assets-list.json updated. claim-v208.js stays served.
+Verified live (15 Dec, cloud browser, registration_open briefly true on the test academy only):
+- success path: register page, submit with 01000000000 -> «الرقم ده متسجل قبل كده، جرّب تدخل بيه», the
+  «الرقم ده بتاعي» button appears, one tap -> «وصلنا طلبك، هنرجعلك.» and the button is gone; the DB then
+  held exactly one claim row, +201000000000.
+- failure path: same page with the RPC request blocked at the network layer, one tap ->
+  «مقدرناش نسجّل طلبك، جرّب تاني.», the button still present and re-enabled (disabled = false), and no
+  extra row was written (claim count stayed 1).
+Cleanup: registration_open = false and signup_verify = false on the test academy again; the one claim row
+deleted (returned phone +201000000000). registration_requests now holds 3 rows, all on the REAL academy
+(58c51a38-…), pre-existing pending signups — untouched, not mine, not deleted.
+Rollback: sw.js back to qlms-shell-v208 / qlms-assets-v208, index.html back to ?v=208 with the script tag
+pointing at assets/claim-v208.js, assets-list.json back to its v208 value. No DB change to undo.
+
 ## DB change — 14 Dec 2026, ~12:18 EET (item 5 step 2: signup notification)
 Created public.notify_signup() (security definer, fixed search_path) and trigger trg_notify_signup
 after insert on registration_requests for each row when (new.source = 'public_signup'). The function
