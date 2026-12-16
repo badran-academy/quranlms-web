@@ -9,6 +9,26 @@ Rollback for every web deploy is the same shape: put back the previous sw cache 
 the previous `?v=` in index.html (old chunk files stay served, nothing is deleted), then
 reload twice so the new service worker takes over.
 
+## v210 — 16 Dec 2026, ~15:24 EET (mushaf first-open crash fix)
+Defect: on a first open in a browser with no cache (and on a slow connection), the web mushaf ?app=mushaf showed
+«حصل خطأ في التطبيق — اضغط تحديث» instead of the page. Console: NotFoundError, "Failed to execute 'removeChild'
+on 'Node': The node to be removed is not a child of this node", thrown inside React's commit phase.
+Real cause: the mushaf route (function Br in the entry chunk) rendered the splash and the mushaf inside TWO sibling
+Suspense boundaries (Mr = a Suspense wrapper whose fallback is a .muted div), each around a separate lazy chunk
+(splash-B4U0B-HW.js and mushaf-fit-v202.js). On a cold, slow load both chunks resolve close together, the two
+fallbacks are removed in overlapping commits, and React removes the same child twice. That is the removeChild throw;
+no try/catch was added and nothing outside React was touching those nodes - the two boundaries were the problem.
+Fix: one Suspense boundary, one lazy child at a time - `e ? <Splash/> : <Mushaf/>` inside a single <Mr>, so the
+fallbacks never race.
+Deploy: assets/index-v210.js (the same chunk with that one change; index-v207.js stays served), index.html points at
+index-v210.js with ?v=210, sw.js to qlms-shell-v210 / qlms-assets-v210, assets-list.json carries index-v210.js.
+Verified after Pages deployed v210 (sw.js reads qlms-shell-v210, index.html reads index-v210.js):
+- 6 runs in brand-new Chrome profiles with the network throttled to 400 ms latency / 200 KB/s and cache disabled -
+  the exact condition that failed before the fix (1 failure in 2 runs then): 6/6 opened straight into the mushaf.
+- One first open in the cloud browser with no saved cookies: opened straight into سورة الفاتحة, no error screen.
+Rollback: index.html back to assets/index-v207.js with ?v=209, sw.js back to qlms-shell-v209 / qlms-assets-v209,
+assets-list.json back to its v209 value. index-v207.js is still served, so the rollback is a text change only.
+
 ## DB change — 15 Dec 2026, ~19:22 EET (seventh policy: repeated unexcused absence)
 Added Mohamed's seventh policy verbatim: «إذا تكرر غياب الطالب عن الحصة بدون اعتذار قبلها بفترة يتم فصله.»
 - academy_prices row 7 for the real academy (title only, no amount, no note), so it shows as its own line at the
