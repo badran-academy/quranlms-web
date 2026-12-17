@@ -10,6 +10,47 @@
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#0f766e" />
     <title>أكاديمية بدران</title>
+    <script>
+      /* Keep the mushaf recitation alive across a background/foreground trip (web, not the APK).
+         The player uses detached Audio objects, so we track them: when the page is hidden we remember
+         which one was playing and where; when it comes back we resume THAT one at THAT position instead
+         of letting the app fall back to a guessed ayah. Inside the Android app the native bridge
+         (window.AndroidAudio) owns this, so we stay out of its way. */
+      (function(){
+        try{
+          var auds=[], last=null;
+          var Native=window.Audio;
+          if(Native){
+            var Wrapped=function(u){
+              var a=new Native(u);
+              try{ auds.push(a);
+                a.addEventListener('play',function(){ last=a; });
+              }catch(e){}
+              return a;
+            };
+            Wrapped.prototype=Native.prototype;
+            window.Audio=Wrapped;
+          }
+          var saved=null;
+          document.addEventListener('visibilitychange',function(){
+            try{
+              if(window.AndroidAudio&&window.AndroidAudio.takeoverState) return;
+              if(document.hidden){
+                saved=null;
+                if(last&&!last.paused&&last.currentSrc){ saved={el:last,t:last.currentTime}; }
+                return;
+              }
+              if(!saved||!saved.el) return;
+              var el=saved.el;
+              if(!el.paused) return;
+              if(el.currentTime+0.35<saved.t){ try{ el.currentTime=saved.t; }catch(e){} }
+              var p=el.play();
+              if(p&&p.catch) p.catch(function(){});
+            }catch(e){}
+          },false);
+        }catch(e){}
+      })();
+    </script>
   <style>#splash{color:#14532d;background:#f3eee4;flex-direction:column;justify-content:center;align-items:center;gap:14px;min-height:100vh;font-family:system-ui,sans-serif;display:flex}#splash img{border-radius:20px;width:84px;height:84px}#splash b{font-size:20px}#splash i{background:#d9d2bf;border-radius:2px;width:120px;height:4px;display:block;position:relative;overflow:hidden}#splash i:after{content:"";background:#15803d;border-radius:2px;width:40%;animation:1s ease-in-out infinite alternate sp;position:absolute;inset:0 auto 0 0}@keyframes sp{to{transform:translate(150%)}}</style>
     <script>
       (function(){
