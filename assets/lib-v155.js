@@ -41,7 +41,7 @@ import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{i as t,t as n}from"./v
       clone.addEventListener('click', function (ev) {
         ev.preventDefault();
         ev.stopPropagation();
-        location.href = '/daily-messages.html';
+        location.href = './daily-messages.html';
       });
       row.parentElement.insertBefore(clone, row.nextSibling);
       done = true;
@@ -50,3 +50,4 @@ import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{i as t,t as n}from"./v
     setTimeout(inject, 1500);
   } catch (e) {}
 })();
+
