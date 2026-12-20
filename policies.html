@@ -33,6 +33,7 @@ footer{margin-top:16px;font-size:14px;color:#555;text-align:center}
 
   <h2>الدفع</h2>
   <p id="payment_upfront"></p>
+  <p id="payment_emergency"></p>
 
   <h2>الخصوصية</h2>
   <div id="privacy"><p class="muted">…</p></div>
@@ -64,8 +65,9 @@ footer{margin-top:16px;font-size:14px;color:#555;text-align:center}
     set('session_management',p.session_management);
     set('curriculum_policy',p.curriculum_policy);
     set('payment_upfront',p.payment_upfront);
+    set('payment_emergency',p.payment_emergency);
   }).catch(function(){
-    ['absence','repeated_absence','dismissal','session_management','curriculum_policy','payment_upfront'].forEach(function(id){set(id,'');});
+    ['absence','repeated_absence','dismissal','session_management','curriculum_policy','payment_upfront','payment_emergency'].forEach(function(id){set(id,'');});
   });
   function grab(page,into){
     fetch(page,{cache:'no-store'}).then(function(r){return r.text();}).then(function(html){
