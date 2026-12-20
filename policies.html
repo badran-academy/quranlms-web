@@ -27,6 +27,7 @@ footer{margin-top:16px;font-size:14px;color:#555;text-align:center}
 
   <h2>إدارة الحصة</h2>
   <p id="session_management"></p>
+  <p id="session_management_2"></p>
 
   <h2>المنهج</h2>
   <p id="curriculum_policy"></p>
@@ -63,11 +64,12 @@ footer{margin-top:16px;font-size:14px;color:#555;text-align:center}
     set('repeated_absence',p.repeated_absence);
     set('dismissal',p.dismissal);
     set('session_management',p.session_management);
+    set('session_management_2',p.session_management_2);
     set('curriculum_policy',p.curriculum_policy);
     set('payment_upfront',p.payment_upfront);
     set('payment_emergency',p.payment_emergency);
   }).catch(function(){
-    ['absence','repeated_absence','dismissal','session_management','curriculum_policy','payment_upfront','payment_emergency'].forEach(function(id){set(id,'');});
+    ['absence','repeated_absence','dismissal','session_management','session_management_2','curriculum_policy','payment_upfront','payment_emergency'].forEach(function(id){set(id,'');});
   });
   function grab(page,into){
     fetch(page,{cache:'no-store'}).then(function(r){return r.text();}).then(function(html){
