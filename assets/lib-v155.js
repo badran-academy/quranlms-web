@@ -16,7 +16,7 @@ import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{i as t,t as n}from"./v
       } catch (e) { return []; }
     }
     function inject() {
-      if (done || document.getElementById('qb-dailymsg')) return;
+      if (document.getElementById('qb-dailymsg')) return;
       var r = roles();
       if (!r.length) return;
       if (r.indexOf('supervisor') < 0 && r.indexOf('admin') < 0) return;
@@ -50,4 +50,3 @@ import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{i as t,t as n}from"./v
     setTimeout(inject, 1500);
   } catch (e) {}
 })();
-
