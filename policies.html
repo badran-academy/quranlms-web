@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>السياسات — أكاديمية بدران</title>
+<style>
+body{font-family:system-ui,"Noto Sans Arabic",Tahoma,sans-serif;background:#f3ead0;color:#222;margin:0;padding:20px;line-height:1.95}
+main{max-width:640px;margin:0 auto;background:#fff;border:1px solid #e3d7b5;border-radius:14px;padding:18px 20px}
+h1{font-size:22px;color:#1b5e20;margin:0 0 6px}
+h2{font-size:17px;color:#1b5e20;margin:20px 0 6px}
+p,li{font-size:15px}
+a{color:#1b7a3d}
+footer{margin-top:16px;font-size:14px;color:#555;text-align:center}
+.muted{color:#777;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <h1>السياسات</h1>
+  <div class="muted" id="acad"></div>
+
+  <h2>الغياب والفصل</h2>
+  <p id="absence"></p>
+  <p id="dismissal"></p>
+  <p id="repeated_absence"></p>
+
+  <h2>الخصوصية</h2>
+  <div id="privacy"><p class="muted">…</p></div>
+
+  <h2>الشروط</h2>
+  <div id="terms"><p class="muted">…</p></div>
+
+  <footer>
+    <a href="./privacy.html">سياسة الخصوصية</a> · <a href="./terms.html">شروط الاستخدام</a> · <a href="./">الصفحة الرئيسية</a>
+  </footer>
+</main>
+<script>
+(function(){
+  var SB='https://cepwwgtnfefljgwmrwma.supabase.co';
+  var KEY='sb_publishable_DMd9EaBCYomsCtVw2Xfv7g_u66hJ01q';
+  var SLUG=new URLSearchParams(location.search).get('s')||'bd071eaff49f';
+  function set(id,txt){var e=document.getElementById(id); if(!e)return; if(txt){txt=String(txt).trim(); if(!/[.،!؟]$/.test(txt))txt+='.'; e.textContent=txt;} else {e.style.display='none';} }
+  function rpc(name,body){
+    return fetch(SB+'/rest/v1/rpc/'+name,{method:'POST',headers:{'Content-Type':'application/json','apikey':KEY,'Authorization':'Bearer '+KEY},body:JSON.stringify(body||{})}).then(function(r){return r.json();});
+  }
+  rpc('public_academy_info',{p_slug:SLUG}).then(function(d){
+    if(d&&d[0]&&d[0].name){document.getElementById('acad').textContent=d[0].name;document.title='السياسات — '+d[0].name;}
+  }).catch(function(){});
+  rpc('public_policies',{p_slug:SLUG}).then(function(p){
+    p=p||{};
+    set('absence',p.absence);
+    set('repeated_absence',p.repeated_absence);
+    set('dismissal',p.dismissal);
+  }).catch(function(){
+    ['absence','repeated_absence','dismissal'].forEach(function(id){set(id,'');});
+  });
+  function grab(page,into){
+    fetch(page,{cache:'no-store'}).then(function(r){return r.text();}).then(function(html){
+      var doc=new DOMParser().parseFromString(html,'text/html');
+      var m=doc.querySelector('main');
+      var host=document.getElementById(into);
+      if(!m||!host) return;
+      var h1=m.querySelector('h1'); if(h1) h1.remove();
+      var f=m.querySelector('footer'); if(f) f.remove();
+      host.innerHTML=m.innerHTML;
+    }).catch(function(){});
+  }
+  grab('./privacy.html','privacy');
+  grab('./terms.html','terms');
+})();
+</script>
+</body>
+</html>
