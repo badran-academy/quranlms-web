@@ -25,6 +25,9 @@ footer{margin-top:16px;font-size:14px;color:#555;text-align:center}
   <p id="dismissal"></p>
   <p id="repeated_absence"></p>
 
+  <h2>إدارة الحصة</h2>
+  <p id="session_management"></p>
+
   <h2>الخصوصية</h2>
   <div id="privacy"><p class="muted">…</p></div>
 
@@ -52,8 +55,9 @@ footer{margin-top:16px;font-size:14px;color:#555;text-align:center}
     set('absence',p.absence);
     set('repeated_absence',p.repeated_absence);
     set('dismissal',p.dismissal);
+    set('session_management',p.session_management);
   }).catch(function(){
-    ['absence','repeated_absence','dismissal'].forEach(function(id){set(id,'');});
+    ['absence','repeated_absence','dismissal','session_management'].forEach(function(id){set(id,'');});
   });
   function grab(page,into){
     fetch(page,{cache:'no-store'}).then(function(r){return r.text();}).then(function(html){
