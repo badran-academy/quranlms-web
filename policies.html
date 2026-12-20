@@ -9,7 +9,7 @@ body{font-family:system-ui,"Noto Sans Arabic",Tahoma,sans-serif;background:#f3ea
 main{max-width:640px;margin:0 auto;background:#fff;border:1px solid #e3d7b5;border-radius:14px;padding:18px 20px}
 h1{font-size:22px;color:#1b5e20;margin:0 0 6px}
 h2{font-size:17px;color:#1b5e20;margin:20px 0 6px}
-p,li{font-size:15px}
+p,li{font-size:15px}ul{padding-right:20px;margin:6px 0}li{margin:2px 0}
 a{color:#1b7a3d}
 footer{margin-top:16px;font-size:14px;color:#555;text-align:center}
 .muted{color:#777;font-size:13px}
@@ -27,7 +27,14 @@ footer{margin-top:16px;font-size:14px;color:#555;text-align:center}
 
   <h2>إدارة الحصة</h2>
   <p id="session_management"></p>
-  <p id="session_management_2"></p>
+
+  <h2>خطة الحفظ</h2>
+  <ul>
+    <li id="plan_session"></li>
+    <li id="plan_review"></li>
+    <li id="plan_ratio"></li>
+    <li id="plan_owner"></li>
+  </ul>
 
   <h2>المنهج</h2>
   <p id="curriculum_policy"></p>
@@ -64,12 +71,15 @@ footer{margin-top:16px;font-size:14px;color:#555;text-align:center}
     set('repeated_absence',p.repeated_absence);
     set('dismissal',p.dismissal);
     set('session_management',p.session_management);
-    set('session_management_2',p.session_management_2);
+    set('plan_session',p.plan_session);
+    set('plan_review',p.plan_review);
+    set('plan_ratio',p.plan_ratio);
+    set('plan_owner',p.plan_owner);
     set('curriculum_policy',p.curriculum_policy);
     set('payment_upfront',p.payment_upfront);
     set('payment_emergency',p.payment_emergency);
   }).catch(function(){
-    ['absence','repeated_absence','dismissal','session_management','session_management_2','curriculum_policy','payment_upfront','payment_emergency'].forEach(function(id){set(id,'');});
+    ['absence','repeated_absence','dismissal','session_management','plan_session','plan_review','plan_ratio','plan_owner','curriculum_policy','payment_upfront','payment_emergency'].forEach(function(id){set(id,'');});
   });
   function grab(page,into){
     fetch(page,{cache:'no-store'}).then(function(r){return r.text();}).then(function(html){
