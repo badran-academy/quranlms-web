@@ -267,6 +267,7 @@
      * same 44px white pills with a thin beige border, chevron outside the word */
     '#qb-pfoot{position:fixed;left:0;right:0;bottom:0;z-index:65;display:none;align-items:center;gap:6px;padding:8px 8px 10px;background:#fffdf5;border-top:1px solid #e2d6b0;direction:rtl;font-family:inherit}',
     '#qb-pfoot[data-on="1"]{display:flex}',
+    '[data-rep] button[data-startrep][data-startrep]{height:56px !important;min-height:56px !important;max-height:56px !important;font-size:21px !important;font-weight:900 !important;padding:0 !important;line-height:56px !important;z-index:2147483001 !important}',
     '#qb-pfoot button{flex:1 1 0;height:44px;min-height:44px;font-size:15px;border-radius:8px;background:#fff;border:1px solid #cbbf9f;color:#1f2937;font-family:inherit;font-weight:400;line-height:1.1}',
     '#qb-pfoot button:disabled{opacity:.4}',
     '#qb-pfoot .qb-pf-num{min-width:92px;text-align:center;font-size:14px;font-weight:700;color:#15803d}',
