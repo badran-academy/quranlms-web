@@ -904,20 +904,51 @@
   /* the Settings screen is drawn inside the reader's pager, so the page-turn footer used to sit on top of it
    * showing a page number that means nothing there. Recognise the screen by its own header and leave the
    * footer off: nothing fixed over the settings content. */
-  function settingsScreen() {
+  /* The page-turn footer belongs to the mushaf page and the tafsir sheet only. Every other screen inside the
+   * reader (settings, downloads, reminders, plan, sources, paper, saved pages, about, dua, menu) draws its own
+   * header near the top; while one of those headers is on screen the footer is switched off. Titles are compared
+   * without emoji or spaces, so a header drawn as text plus icon still matches. */
+  var OTHER_SCREENS = ['الإعدادات','التحميلات','التذكير','الخطة','المصادر','الطبعة','الصفحات المحفوظة','عن الأكاديمية','دعاء ختم القرآن','المزيد','القائمة','التفسير الصوتي','شارك تؤجر'];
+  function otherScreen() {
     try {
-      var els = document.querySelectorAll('span,button,b,h1,h2,h3');
-      for (var i = 0; i < els.length; i++) {
-        var e = els[i];
+      var els = document.querySelectorAll('span,button,b,h1,h2,h3,div');
+      for (var i2 = 0; i2 < els.length; i2++) {
+        var e = els[i2];
         if (e.childElementCount > 2) continue;
-        if ((e.textContent || '').trim() !== '\u2699\ufe0f \u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a') continue;
-        var r = e.getBoundingClientRect();
-        if (r.width > 10 && r.height > 10 && r.top < 220) return true;
+        var txt = (e.textContent || '').replace(/[\u2600-\u27BF\uFE0F\u200D\uD83C-\uDBFF\uDC00-\uDFFF]/g, '').replace(/\s+/g, ' ').trim();
+        if (!txt || txt.length > 24) continue;
+        for (var j2 = 0; j2 < OTHER_SCREENS.length; j2++) {
+          if (txt === OTHER_SCREENS[j2]) {
+            var r = e.getBoundingClientRect();
+            if (r.width > 10 && r.height > 10 && r.top < 260) return true;
+          }
+        }
       }
     } catch (e1) {}
     return false;
   }
+  function settingsScreen() { return otherScreen(); }
+  /* «صفحة واحدة دايماً على الموبايل»: the reader can come up showing two pages side by side on a phone.
+   * On a narrow screen, when the page-pair toggle reports that two pages are showing, tap it once back to a
+   * single page. Runs at most once per load, only on narrow screens, and only touches that one button. */
+  var ONE_PAGE_DONE = false;
+  function onePageOnPhone() {
+    if (ONE_PAGE_DONE) return;
+    try {
+      if (!narrow()) return;
+      var bs = document.querySelectorAll('button');
+      for (var i = 0; i < bs.length; i++) {
+        var txt = (bs[i].textContent || '').replace(/\s+/g, ' ').trim();
+        if (txt === '\uD83D\uDCC4 \u0635\u0641\u062D\u0629 \u0648\u0627\u062D\u062F\u0629') {
+          ONE_PAGE_DONE = true;
+          bs[i].click();
+          return;
+        }
+      }
+    } catch (e) {}
+  }
   function syncFoot() {
+    onePageOnPhone();
     var d = document.getElementById('qb-pfoot');
     if (!d) return;
     var z = zoom();
@@ -925,7 +956,7 @@
     /* «خليهم ثابتين»: the footer stays put, and the page box is lifted to end above it (63px of footer), so the
      * footer never sits on a line of the page. The frame's own inline inset wins over a stylesheet rule, so this
      * is set inline and re-applied on every tick in case the app re-renders the frame. */
-    var on = pageShown && narrow() && !footBack() && !settingsScreen();
+    var on = pageShown && narrow() && !footBack() && !otherScreen();
     d.setAttribute('data-on', on ? '1' : '0');
     try {
       var fr = document.querySelector('[data-frame="1"]');
