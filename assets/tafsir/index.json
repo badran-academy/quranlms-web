@@ -1,0 +1,702 @@
+{
+"version": 1,
+"updated": "2026-12-22",
+"note": "ملف فهرس التفسير: كل سورة لها ملف بنفس شكل surah-090.json. اللي مالوش ملف بيتعرض «قريبًا».",
+"fields_ar": {
+"surah": "رقم السورة",
+"ayah": "رقم الآية",
+"text": "نص الآية",
+"meanings": "معاني الكلمات",
+"tafsir": "التفسير",
+"sharh": "شرح وتدبر",
+"idaha": "إضاءة",
+"mustafad": "المستفاد من الآية",
+"duty": "واجب عملي من الآية"
+},
+"surahs": [
+{
+"n": 1,
+"name": "الفاتحة",
+"ayat": 7,
+"file": null
+},
+{
+"n": 2,
+"name": "البقرة",
+"ayat": 286,
+"file": null
+},
+{
+"n": 3,
+"name": "آل عمران",
+"ayat": 200,
+"file": null
+},
+{
+"n": 4,
+"name": "النساء",
+"ayat": 176,
+"file": null
+},
+{
+"n": 5,
+"name": "المائدة",
+"ayat": 120,
+"file": null
+},
+{
+"n": 6,
+"name": "الأنعام",
+"ayat": 165,
+"file": null
+},
+{
+"n": 7,
+"name": "الأعراف",
+"ayat": 206,
+"file": null
+},
+{
+"n": 8,
+"name": "الأنفال",
+"ayat": 75,
+"file": null
+},
+{
+"n": 9,
+"name": "التوبة",
+"ayat": 129,
+"file": null
+},
+{
+"n": 10,
+"name": "يونس",
+"ayat": 109,
+"file": null
+},
+{
+"n": 11,
+"name": "هود",
+"ayat": 123,
+"file": null
+},
+{
+"n": 12,
+"name": "يوسف",
+"ayat": 111,
+"file": null
+},
+{
+"n": 13,
+"name": "الرعد",
+"ayat": 43,
+"file": null
+},
+{
+"n": 14,
+"name": "إبراهيم",
+"ayat": 52,
+"file": null
+},
+{
+"n": 15,
+"name": "الحجر",
+"ayat": 99,
+"file": null
+},
+{
+"n": 16,
+"name": "النحل",
+"ayat": 128,
+"file": null
+},
+{
+"n": 17,
+"name": "الإسراء",
+"ayat": 111,
+"file": null
+},
+{
+"n": 18,
+"name": "الكهف",
+"ayat": 110,
+"file": null
+},
+{
+"n": 19,
+"name": "مريم",
+"ayat": 98,
+"file": null
+},
+{
+"n": 20,
+"name": "طه",
+"ayat": 135,
+"file": null
+},
+{
+"n": 21,
+"name": "الأنبياء",
+"ayat": 112,
+"file": null
+},
+{
+"n": 22,
+"name": "الحج",
+"ayat": 78,
+"file": null
+},
+{
+"n": 23,
+"name": "المؤمنون",
+"ayat": 118,
+"file": null
+},
+{
+"n": 24,
+"name": "النور",
+"ayat": 64,
+"file": null
+},
+{
+"n": 25,
+"name": "الفرقان",
+"ayat": 77,
+"file": null
+},
+{
+"n": 26,
+"name": "الشعراء",
+"ayat": 227,
+"file": null
+},
+{
+"n": 27,
+"name": "النمل",
+"ayat": 93,
+"file": null
+},
+{
+"n": 28,
+"name": "القصص",
+"ayat": 88,
+"file": null
+},
+{
+"n": 29,
+"name": "العنكبوت",
+"ayat": 69,
+"file": null
+},
+{
+"n": 30,
+"name": "الروم",
+"ayat": 60,
+"file": null
+},
+{
+"n": 31,
+"name": "لقمان",
+"ayat": 34,
+"file": null
+},
+{
+"n": 32,
+"name": "السجدة",
+"ayat": 30,
+"file": null
+},
+{
+"n": 33,
+"name": "الأحزاب",
+"ayat": 73,
+"file": null
+},
+{
+"n": 34,
+"name": "سبإ",
+"ayat": 54,
+"file": null
+},
+{
+"n": 35,
+"name": "فاطر",
+"ayat": 45,
+"file": null
+},
+{
+"n": 36,
+"name": "يس",
+"ayat": 83,
+"file": null
+},
+{
+"n": 37,
+"name": "الصافات",
+"ayat": 182,
+"file": null
+},
+{
+"n": 38,
+"name": "ص",
+"ayat": 88,
+"file": null
+},
+{
+"n": 39,
+"name": "الزمر",
+"ayat": 75,
+"file": null
+},
+{
+"n": 40,
+"name": "غافر",
+"ayat": 85,
+"file": null
+},
+{
+"n": 41,
+"name": "فصلت",
+"ayat": 54,
+"file": null
+},
+{
+"n": 42,
+"name": "الشورى",
+"ayat": 53,
+"file": null
+},
+{
+"n": 43,
+"name": "الزخرف",
+"ayat": 89,
+"file": null
+},
+{
+"n": 44,
+"name": "الدخان",
+"ayat": 59,
+"file": null
+},
+{
+"n": 45,
+"name": "الجاثية",
+"ayat": 37,
+"file": null
+},
+{
+"n": 46,
+"name": "الأحقاف",
+"ayat": 35,
+"file": null
+},
+{
+"n": 47,
+"name": "محمد",
+"ayat": 38,
+"file": null
+},
+{
+"n": 48,
+"name": "الفتح",
+"ayat": 29,
+"file": null
+},
+{
+"n": 49,
+"name": "الحجرات",
+"ayat": 18,
+"file": null
+},
+{
+"n": 50,
+"name": "ق",
+"ayat": 45,
+"file": null
+},
+{
+"n": 51,
+"name": "الذاريات",
+"ayat": 60,
+"file": null
+},
+{
+"n": 52,
+"name": "الطور",
+"ayat": 49,
+"file": null
+},
+{
+"n": 53,
+"name": "النجم",
+"ayat": 62,
+"file": null
+},
+{
+"n": 54,
+"name": "القمر",
+"ayat": 55,
+"file": null
+},
+{
+"n": 55,
+"name": "الرحمن",
+"ayat": 78,
+"file": null
+},
+{
+"n": 56,
+"name": "الواقعة",
+"ayat": 96,
+"file": null
+},
+{
+"n": 57,
+"name": "الحديد",
+"ayat": 29,
+"file": null
+},
+{
+"n": 58,
+"name": "المجادلة",
+"ayat": 22,
+"file": null
+},
+{
+"n": 59,
+"name": "الحشر",
+"ayat": 24,
+"file": null
+},
+{
+"n": 60,
+"name": "الممتحنة",
+"ayat": 13,
+"file": null
+},
+{
+"n": 61,
+"name": "الصف",
+"ayat": 14,
+"file": null
+},
+{
+"n": 62,
+"name": "الجمعة",
+"ayat": 11,
+"file": null
+},
+{
+"n": 63,
+"name": "المنافقون",
+"ayat": 11,
+"file": null
+},
+{
+"n": 64,
+"name": "التغابن",
+"ayat": 18,
+"file": null
+},
+{
+"n": 65,
+"name": "الطلاق",
+"ayat": 12,
+"file": null
+},
+{
+"n": 66,
+"name": "التحريم",
+"ayat": 12,
+"file": null
+},
+{
+"n": 67,
+"name": "الملك",
+"ayat": 30,
+"file": null
+},
+{
+"n": 68,
+"name": "القلم",
+"ayat": 52,
+"file": null
+},
+{
+"n": 69,
+"name": "الحاقة",
+"ayat": 52,
+"file": null
+},
+{
+"n": 70,
+"name": "المعارج",
+"ayat": 44,
+"file": null
+},
+{
+"n": 71,
+"name": "نوح",
+"ayat": 28,
+"file": null
+},
+{
+"n": 72,
+"name": "الجن",
+"ayat": 28,
+"file": null
+},
+{
+"n": 73,
+"name": "المزمل",
+"ayat": 20,
+"file": null
+},
+{
+"n": 74,
+"name": "المدثر",
+"ayat": 56,
+"file": null
+},
+{
+"n": 75,
+"name": "القيامة",
+"ayat": 40,
+"file": null
+},
+{
+"n": 76,
+"name": "الإنسان",
+"ayat": 31,
+"file": null
+},
+{
+"n": 77,
+"name": "المرسلات",
+"ayat": 50,
+"file": null
+},
+{
+"n": 78,
+"name": "النبإ",
+"ayat": 40,
+"file": null
+},
+{
+"n": 79,
+"name": "النازعات",
+"ayat": 46,
+"file": null
+},
+{
+"n": 80,
+"name": "عبس",
+"ayat": 42,
+"file": null
+},
+{
+"n": 81,
+"name": "التكوير",
+"ayat": 29,
+"file": null
+},
+{
+"n": 82,
+"name": "الانفطار",
+"ayat": 19,
+"file": null
+},
+{
+"n": 83,
+"name": "المطففين",
+"ayat": 36,
+"file": null
+},
+{
+"n": 84,
+"name": "الانشقاق",
+"ayat": 25,
+"file": null
+},
+{
+"n": 85,
+"name": "البروج",
+"ayat": 22,
+"file": null
+},
+{
+"n": 86,
+"name": "الطارق",
+"ayat": 17,
+"file": null
+},
+{
+"n": 87,
+"name": "الأعلى",
+"ayat": 19,
+"file": null
+},
+{
+"n": 88,
+"name": "الغاشية",
+"ayat": 26,
+"file": null
+},
+{
+"n": 89,
+"name": "الفجر",
+"ayat": 30,
+"file": null
+},
+{
+"n": 90,
+"name": "البلد",
+"ayat": 20,
+"file": "surah-090.json"
+},
+{
+"n": 91,
+"name": "الشمس",
+"ayat": 15,
+"file": null
+},
+{
+"n": 92,
+"name": "الليل",
+"ayat": 21,
+"file": null
+},
+{
+"n": 93,
+"name": "الضحى",
+"ayat": 11,
+"file": null
+},
+{
+"n": 94,
+"name": "الشرح",
+"ayat": 8,
+"file": null
+},
+{
+"n": 95,
+"name": "التين",
+"ayat": 8,
+"file": null
+},
+{
+"n": 96,
+"name": "العلق",
+"ayat": 19,
+"file": null
+},
+{
+"n": 97,
+"name": "القدر",
+"ayat": 5,
+"file": null
+},
+{
+"n": 98,
+"name": "البينة",
+"ayat": 8,
+"file": null
+},
+{
+"n": 99,
+"name": "الزلزلة",
+"ayat": 8,
+"file": null
+},
+{
+"n": 100,
+"name": "العاديات",
+"ayat": 11,
+"file": null
+},
+{
+"n": 101,
+"name": "القارعة",
+"ayat": 11,
+"file": null
+},
+{
+"n": 102,
+"name": "التكاثر",
+"ayat": 8,
+"file": null
+},
+{
+"n": 103,
+"name": "العصر",
+"ayat": 3,
+"file": null
+},
+{
+"n": 104,
+"name": "الهمزة",
+"ayat": 9,
+"file": null
+},
+{
+"n": 105,
+"name": "الفيل",
+"ayat": 5,
+"file": null
+},
+{
+"n": 106,
+"name": "قريش",
+"ayat": 4,
+"file": null
+},
+{
+"n": 107,
+"name": "الماعون",
+"ayat": 7,
+"file": null
+},
+{
+"n": 108,
+"name": "الكوثر",
+"ayat": 3,
+"file": null
+},
+{
+"n": 109,
+"name": "الكافرون",
+"ayat": 6,
+"file": null
+},
+{
+"n": 110,
+"name": "النصر",
+"ayat": 3,
+"file": null
+},
+{
+"n": 111,
+"name": "المسد",
+"ayat": 5,
+"file": null
+},
+{
+"n": 112,
+"name": "الإخلاص",
+"ayat": 4,
+"file": null
+},
+{
+"n": 113,
+"name": "الفلق",
+"ayat": 5,
+"file": null
+},
+{
+"n": 114,
+"name": "الناس",
+"ayat": 6,
+"file": null
+}
+]
+}
