@@ -1,8 +1,8 @@
 // Offline-friendly cache: hashed static files are cached forever (fast repeat loads on a weak connection).
 // The page shell is served from the saved copy and refreshed in the background. Database data is never cached.
 // Shell and hashed bundles are cached separately, so an app update only drops the tiny shell and keeps the big unchanged bundles (see main.jsx).
-const SHELL = 'qlms-shell-v224'
-const ASSETS = 'qlms-assets-v224'
+const SHELL = 'qlms-shell-v225'
+const ASSETS = 'qlms-assets-v225'
 // Printed edition page images: kept in their own cache so an app update never wipes a downloaded edition.
 const PAPER = 'qb-paper-v1'
 // Save the page shell at install, so a later open never has to wait for the network (slow LTE used to end on the "no connection" screen).
@@ -76,18 +76,26 @@ self.addEventListener('fetch', (e) => {
     }))
     return
   }
-  // Tafsir data (assets/tafsir/*.json). Kept by pathname so a ?v= bump still finds the saved copy, and refreshed
-  // in the background while online: offline it answers from the cache, and a surah file added later works offline
-  // after its first open without touching this file again.
+  // Tafsir data (assets/tafsir/*.json). Keys are by pathname, so a ?v= bump still finds the saved copy.
+  // index.json is network-first: a surah added later shows up on the next open, and offline it comes from the cache.
+  // Surah files are cache-first with a background refresh: offline they answer at once, and a corrected file lands
+  // on the following open without touching this file.
   if (u.pathname.includes('/assets/tafsir/')) {
     e.respondWith((async () => {
       const c = await caches.open(ASSETS)
       const key = new Request(u.origin + u.pathname)
+      const offline = () => new Response('{"offline":true}', { status: 503, headers: { 'content-type': 'application/json' } })
+      if (/\/index\.json$/.test(u.pathname)) {
+        try {
+          const res = await fetch(r, { cache: 'no-store' })
+          if (res && res.ok) { c.put(key, res.clone()); return res }
+        } catch { /* offline */ }
+        return (await c.match(key)) || offline()
+      }
       const hit = await c.match(key)
       const net = fetch(r).then((res) => { if (res.ok) c.put(key, res.clone()); return res }).catch(() => null)
       if (hit) { e.waitUntil(net.catch(() => {})); return hit }
-      const res = await net
-      return res || new Response('{"offline":true}', { status: 503, headers: { 'content-type': 'application/json' } })
+      return (await net) || offline()
     })())
     return
   }
