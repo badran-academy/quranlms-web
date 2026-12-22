@@ -1,8 +1,8 @@
 // Offline-friendly cache: hashed static files are cached forever (fast repeat loads on a weak connection).
 // The page shell is served from the saved copy and refreshed in the background. Database data is never cached.
 // Shell and hashed bundles are cached separately, so an app update only drops the tiny shell and keeps the big unchanged bundles (see main.jsx).
-const SHELL = 'qlms-shell-v223'
-const ASSETS = 'qlms-assets-v223'
+const SHELL = 'qlms-shell-v224'
+const ASSETS = 'qlms-assets-v224'
 // Printed edition page images: kept in their own cache so an app update never wipes a downloaded edition.
 const PAPER = 'qb-paper-v1'
 // Save the page shell at install, so a later open never has to wait for the network (slow LTE used to end on the "no connection" screen).
@@ -14,7 +14,7 @@ const precacheAll = async () => {
   const base = self.registration.scope
   const c = await caches.open(SHELL)
   const a = await caches.open(ASSETS)
-  const urls = new Set([base + 'manifest.webmanifest', base + 'icon-192.png', base + 'icon.svg', base + 'mushaf-logo.png'])
+  const urls = new Set([base + 'manifest.webmanifest', base + 'icon-192.png', base + 'icon.svg', base + 'mushaf-logo.png', base + 'assets/tafsir/index.json'])
   let shell = ''
   for (const u of [base, base + '?app=mushaf']) {
     try {
@@ -26,6 +26,20 @@ const precacheAll = async () => {
   for (const m of shell.matchAll(/assets\/[A-Za-z0-9_.-]+\.(?:js|css)(?:\?[^"'\s>]*)?/g)) urls.add(new URL(m[0], base).href)
   try { const j = await timed(fetch(base + 'assets-list.json', { cache: 'no-store' }), 20000); if (j.ok) for (const f of await j.json()) urls.add(new URL(f, base).href) } catch { /* offline: next install */ }
   for (const u of urls) { try { if (!(await a.match(u))) { const r = await timed(fetch(u, { cache: 'reload' }), 25000); if (r.ok) await a.put(u, r) } } catch { /* offline: next install */ } }
+  // Tafsir surah files listed in the index: precache them too, so the page works offline after the very first open.
+  // A surah added later is not in this list yet; it is cached on its first online open (see the fetch handler).
+  try {
+    const ir = await timed(fetch(base + 'assets/tafsir/index.json', { cache: 'no-store' }), 20000)
+    if (ir.ok) {
+      const idx = await ir.json()
+      for (const s of (idx.surahs || [])) {
+        if (!s || !s.file) continue
+        const u = new URL('assets/tafsir/' + s.file, base).href
+        try { if (!(await a.match(new Request(new URL(u).origin + new URL(u).pathname)))) { const r = await timed(fetch(u, { cache: 'reload' }), 25000); if (r.ok) await a.put(new Request(new URL(u).origin + new URL(u).pathname), r) } } catch {}
+      }
+    }
+  } catch { /* offline: next install */ }
+
 }
 self.addEventListener('install', (e) => {
   e.waitUntil(precacheAll().catch(() => {}))
@@ -60,6 +74,21 @@ self.addEventListener('fetch', (e) => {
       const hit = await c.match(r); if (hit) return hit
       try { const res = await fetch(r); if (res.ok) c.put(r, res.clone()); return res } catch { return Response.error() }
     }))
+    return
+  }
+  // Tafsir data (assets/tafsir/*.json). Kept by pathname so a ?v= bump still finds the saved copy, and refreshed
+  // in the background while online: offline it answers from the cache, and a surah file added later works offline
+  // after its first open without touching this file again.
+  if (u.pathname.includes('/assets/tafsir/')) {
+    e.respondWith((async () => {
+      const c = await caches.open(ASSETS)
+      const key = new Request(u.origin + u.pathname)
+      const hit = await c.match(key)
+      const net = fetch(r).then((res) => { if (res.ok) c.put(key, res.clone()); return res }).catch(() => null)
+      if (hit) { e.waitUntil(net.catch(() => {})); return hit }
+      const res = await net
+      return res || new Response('{"offline":true}', { status: 503, headers: { 'content-type': 'application/json' } })
+    })())
     return
   }
   if (u.pathname.includes('/assets/')) {
