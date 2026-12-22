@@ -163,7 +163,7 @@
   }
 
   /* ---------- الصفحة ---------- */
-  var el = null, index = null, surah = null, state = { n: 90, a: 1 };
+  var el = null, index = null, surah = null, state = { n: 78, a: 1 };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
@@ -239,7 +239,7 @@
       .then(function (j) {
         index = j;
         renderSurahPicker();
-        loadSurah(state.n || 90);
+        loadSurah(state.n || 78);
       })
       .catch(function () {
         body.innerHTML = '<div class="qf-err">مش قادر أحمّل بيانات التفسير.<br>اتأكد من النت وجرّب تاني.'
@@ -266,42 +266,91 @@
     sel.innerHTML = out;
   }
 
-  function loadSurah(n) {
+  function pad3(n) { return ('00' + n).slice(-3); }
+  function fileFor(n) { return 'surah-' + pad3(n) + '.json'; }
+  function entryFor(n) { return (index && index.surahs || []).filter(function (s) { return s.n === n; })[0]; }
+
+  // A surah's file comes from the index; if the index has no file for it, try the conventional name once
+  // (surah-078.json …), so a file that lands without an index entry still works. Found files are remembered
+  // for this visit and their option is enabled.
+  function probeFile(n) {
+    var e = entryFor(n);
+    if (e && e.file) return Promise.resolve(e.file);
+    var f = fileFor(n);
+    return fetch(dataUrl(f), { cache: 'no-store' })
+      .then(function (r) {
+        if (!r.ok) return null;
+        if (e) e.file = f;
+        var opt = el.querySelector('.qf-s option[value="' + n + '"]');
+        if (opt) { opt.disabled = false; opt.textContent = esc(ar(n) + '. ' + (e ? e.name : '') ); }
+        return f;
+      })
+      .catch(function () { return null; });
+  }
+
+  // The requested surah has no file: open the first surah that has one (the book starts at 78), never a wrong surah under the right name.
+  // The picker always shows the surah actually displayed, so nothing is shown under the wrong name.
+  function fallbackFor(n) {
+    var avail = (index && index.surahs || []).filter(function (s) { return s.file && s.n !== n; })
+      .map(function (s) { return s.n; }).sort(function (a, b) { return a - b; });
+    var i = 0;
+    function next() {
+      if (i >= avail.length) return Promise.resolve(null);
+      var c = avail[i++];
+      return probeFile(c).then(function (f) { return f ? c : next(); });
+    }
+    return next();
+  }
+
+  function loadSurah(n, isFallback) {
     var body = el.querySelector('.qf-inner');
     var bar = el.querySelector('.qf-nav');
     if (bar) bar.style.display = 'flex';
-    var entry = (index && index.surahs || []).filter(function (s) { return s.n === n; })[0];
+    var entry = entryFor(n);
     surah = null;
     el.querySelector('.qf-a').disabled = true;
     el.querySelector('.qf-prev').disabled = true;
     el.querySelector('.qf-next').disabled = true;
     el.querySelector('.qf-count').textContent = '';
     if (!entry) { body.innerHTML = '<div class="qf-err">السورة مش موجودة في الفهرس.</div>'; return; }
-    if (!entry.file) {
-      el.querySelector('.qf-a').disabled = true;
-      el.querySelector('.qf-a').innerHTML = '<option>—</option>';
-      if (bar) bar.style.display = 'none';
-      body.innerHTML = '<div class="qf-soon"><b>' + esc(entry.name) + '</b><br>تفسير السورة دي لسه مجاش.<br>قريبًا إن شاء الله.</div>';
-      return;
-    }
     body.innerHTML = '<div class="qf-soon">... جاري التحميل</div>';
-    fetch(dataUrl(entry.file), { cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
-      .then(function (j) {
-        surah = j;
-        var count = (j.ayahs || []).length;
-        if (!count) throw new Error('empty');
-        if (state.a > count) state.a = 1;
-        renderAyahPicker(count);
-        el.querySelector('.qf-a').disabled = false;
-        render();
-      })
-      .catch(function () {
-        body.innerHTML = '<div class="qf-err">مش قادر أحمّل تفسير السورة دي.<br>جرّب تاني.'
-          + '<br><button type="button" class="qf-retry">إعادة المحاولة</button></div>';
-        var b = body.querySelector('.qf-retry');
-        if (b) b.onclick = function () { loadSurah(n); };
-      });
+    probeFile(n).then(function (file) {
+      if (!file) {
+        if (isFallback) return showSoon(entry, bar);
+        return fallbackFor(n).then(function (fb) {
+          if (!fb) return showSoon(entry, bar);
+          state = { n: fb, a: 1 };
+          savePos();
+          renderSurahPicker();
+          loadSurah(fb, true);
+        });
+      }
+      return fetch(dataUrl(file), { cache: 'no-store' })
+        .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+        .then(function (j) {
+          surah = j;
+          var count = (j.ayahs || []).length;
+          if (!count) throw new Error('empty');
+          if (state.a > count) state.a = 1;
+          renderAyahPicker(count);
+          el.querySelector('.qf-a').disabled = false;
+          render();
+        })
+        .catch(function () {
+          body.innerHTML = '<div class="qf-err">مش قادر أحمّل تفسير السورة دي.<br>جرّب تاني.'
+            + '<br><button type="button" class="qf-retry">إعادة المحاولة</button></div>';
+          var b = body.querySelector('.qf-retry');
+          if (b) b.onclick = function () { loadSurah(n); };
+        });
+    });
+  }
+
+  function showSoon(entry, bar) {
+    el.querySelector('.qf-a').disabled = true;
+    el.querySelector('.qf-a').innerHTML = '<option>—</option>';
+    if (bar) bar.style.display = 'none';
+    el.querySelector('.qf-inner').innerHTML = '<div class="qf-soon"><b>' + esc(entry.name)
+      + '</b><br>تفسير السورة دي لسه مجاش.<br>قريبًا إن شاء الله.</div>';
   }
 
   function go(a) {
