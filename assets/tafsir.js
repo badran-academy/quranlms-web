@@ -98,9 +98,11 @@
   }, true);
 
   /* ---------- ستايل الصفحة ---------- */
-  var CSS = ''
+  var SAW_B64 = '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';
+  var CSS = '@font-face{font-family:QF-SAW;src:url(data:font/woff2;base64,' + SAW_B64 + ') format("woff2");unicode-range:U+FDFA;font-display:block}'
+
     + '#qf-tafsir{position:fixed;inset:0;z-index:2147483200;background:#f4efe6;color:#1f2a24;'
-    + 'display:flex;flex-direction:column;direction:rtl;font-family:Segoe UI,Tahoma,"Noto Naskh Arabic",sans-serif}'
+    + 'display:flex;flex-direction:column;direction:rtl;font-family:Segoe UI,Tahoma,"Noto Naskh Arabic",QF-SAW,sans-serif}'
     + '#qf-tafsir *{box-sizing:border-box}'
     + '#qf-tafsir .qf-bar{flex:0 0 auto;background:#14532d;color:#fff;display:flex;align-items:center;gap:8px;padding:8px 10px;'
     + 'padding-top:calc(8px + env(safe-area-inset-top))}'
@@ -113,11 +115,11 @@
     + '#qf-tafsir .qf-pick label{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:6px;font-size:13px;color:#5c5747}'
     + '#qf-tafsir .qf-pick select{flex:1 1 auto;min-width:0;height:40px;font:inherit;font-size:15px;padding:0 8px;'
     + 'border:1px solid #d9d2bf;border-radius:9px;background:#fff;color:#1f2a24}'
-    + '#qf-tafsir .qf-body{flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 10px 18px}'
+    + '#qf-tafsir .qf-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:10px 10px 18px}'
     + '#qf-tafsir .qf-inner{max-width:760px;margin:0 auto}'
     + '#qf-tafsir .qf-surah{font-size:13px;color:#7a7461;margin:2px 0 8px;text-align:center}'
     + '#qf-tafsir .qf-ayah{background:#fffdf5;border:1px solid #e2d6b0;border-radius:12px;padding:14px 12px;margin-bottom:12px;'
-    + 'font-family:"Noto Naskh Arabic","Traditional Arabic",serif;font-size:23px;line-height:2;text-align:center}'
+    + 'font-family:"Noto Naskh Arabic","Traditional Arabic",QF-SAW,serif;font-size:23px;line-height:2;text-align:center}'
     + '#qf-tafsir .qf-ayah .qf-num{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;'
     + 'border-radius:50%;background:#14532d;color:#fff;font-family:inherit;font-size:13px;vertical-align:middle;margin-inline-end:6px}'
     + '#qf-tafsir .qf-card{background:#fff;border:1px solid #e3dccb;border-radius:12px;padding:12px;margin-bottom:10px}'
@@ -128,7 +130,7 @@
     + '#qf-tafsir .qf-w{margin:0;font-size:15px}'
     + '#qf-tafsir .qf-w div{display:flex;gap:8px;padding:6px 0;border-bottom:1px dashed #ece4cf}'
     + '#qf-tafsir .qf-w div:last-child{border-bottom:0}'
-    + '#qf-tafsir .qf-w b{color:#14532d;flex:0 0 auto;font-family:"Noto Naskh Arabic","Traditional Arabic",serif;font-size:18px}'
+    + '#qf-tafsir .qf-w b{color:#14532d;flex:0 0 auto;font-family:"Noto Naskh Arabic","Traditional Arabic",QF-SAW,serif;font-size:18px}'
     + '#qf-tafsir .qf-w span{flex:1 1 auto;line-height:1.8}'
     + '#qf-tafsir .qf-nav{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:8px 10px;'
     + 'padding-bottom:calc(8px + env(safe-area-inset-bottom));background:#efe9dc;border-top:1px solid #e3dccb}'
