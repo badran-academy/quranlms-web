@@ -190,8 +190,8 @@
     } catch (e) { render('الرفع فشل'); setTimeout(function () { render(); }, 3000); }
   }
   var acad = null, parts = [];
-  window.addEventListener('qlms-room', async function (ev) {
-    var d = (ev && ev.detail) || {};
+  async function onRoom(d) {
+    d = d || {};
     var m = await whoami();
     if (!m) return;                       // students and teachers never get the button
     acad = m.academy_id; st.acad = acad;
@@ -202,6 +202,16 @@
     st.roomKey = d.call_id ? String(d.call_id) : ('room:' + (d.student_name || 'call'));
     render();
     addMenuLink();
+  }
+  // the app announces a call two ways: qlms-room for room calls, qlms-p2p for direct calls
+  // (audio and video). Both carry the same call_id, so the record button works on either.
+  window.addEventListener('qlms-room', function (ev) {
+    var d = (ev && ev.detail) || {};
+    onRoom({ call_id: d.call_id || null, student_name: d.student_name || '' });
+  });
+  window.addEventListener('qlms-p2p', function (ev) {
+    var d = (ev && ev.detail) || {};
+    onRoom({ call_id: d.call_id || null, student_name: d.peer_name || '' });
   });
   function addMenuLink() {
     if (document.getElementById('qf-rec-link')) return;
