@@ -72,17 +72,71 @@
     var t = document.getElementById('qf-rec-t');
     if (t && st.mr) t.textContent = fmt(Date.now() - st.t0);
   }
+
+  // ---- capture both sides of the call ----
+  // The mic alone is only the admin's voice. We keep a handle on every RTCPeerConnection the app
+  // creates, take the remote audio track from each one, and mix mic + remote into one stream.
+  var peers = [];
+  (function () {
+    var Native = window.RTCPeerConnection || window.webkitRTCPeerConnection;
+    if (!Native || Native.__qlmsMix) return;
+    var Wrapped = function (a, b) { var pc = new Native(a, b); try { peers.push(pc); } catch (e) {} return pc; };
+    Wrapped.prototype = Native.prototype;
+    Wrapped.__qlmsMix = true;
+    if (window.RTCPeerConnection) window.RTCPeerConnection = Wrapped;
+    if (window.webkitRTCPeerConnection) window.webkitRTCPeerConnection = Wrapped;
+  })();
+
+  async function buildMix() {
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    var ctx = new Ctx();
+    try { await ctx.resume(); } catch (e) {}
+    var dest = ctx.createMediaStreamDestination();
+    var mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    ctx.createMediaStreamSource(mic).connect(dest);
+    var seen = [];
+    function addRemote(stream) {
+      if (!stream) return;
+      var tracks = stream.getAudioTracks ? stream.getAudioTracks() : [];
+      if (!tracks.length) return;
+      var key = tracks.map(function (t) { return t.id; }).join(',');
+      if (seen.indexOf(key) >= 0) return;
+      seen.push(key);
+      try { ctx.createMediaStreamSource(new MediaStream(tracks)).connect(dest); } catch (e) {}
+    }
+    peers.forEach(function (pc) {
+      try {
+        pc.getReceivers().forEach(function (r) {
+          if (r && r.track && r.track.kind === 'audio' && r.track.readyState === 'live') addRemote(new MediaStream([r.track]));
+        });
+      } catch (e) {}
+      try {
+        pc.addEventListener('track', function (ev) {
+          addRemote(ev.streams && ev.streams[0] ? ev.streams[0] : new MediaStream([ev.track]));
+        });
+      } catch (e) {}
+    });
+    return { ctx: ctx, dest: dest, mic: mic };
+  }
+
   async function start() {
     if (st.mr) return;
+    var mix;
     try {
-      st.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      mix = await buildMix();
     } catch (e) { render('مفيش إذن ميكروفون'); return; }
+    st.mix = mix;
+    st.stream = mix.mic;
     var mime = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/mp4']
       .filter(function (m) { return window.MediaRecorder && MediaRecorder.isTypeSupported(m); })[0];
     st.chunks = []; st.t0 = Date.now();
-    st.mr = new MediaRecorder(st.stream, mime ? { mimeType: mime, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 });
+    st.mr = new MediaRecorder(mix.dest.stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : { audioBitsPerSecond: 32000 });
     st.mr.ondataavailable = function (e) { if (e.data && e.data.size) st.chunks.push(e.data); };
-    st.mr.onstop = function () { st.stream.getTracks().forEach(function (t) { t.stop(); }); finish(); };
+    st.mr.onstop = function () {
+      try { st.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      try { st.mix.ctx.close(); } catch (e) {}
+      finish();
+    };
     st.mr.start(2000);
     st.timer = setInterval(tick, 500);
     render();
