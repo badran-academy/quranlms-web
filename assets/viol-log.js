@@ -1,0 +1,45 @@
+/* Records every «رقم/لينك» block the messaging guard raises, so the admin can see them.
+   The message itself is still refused exactly as before: this only notes the attempt.
+   Server side re-checks everything (sender is a teacher, recipient is a student/parent,
+   the body really carries a number or a link), so nothing here can be faked from the page. */
+(function () {
+  var SUPA = 'https://cepwwgtnfefljgwmrwma.supabase.co';
+  var KEY = 'sb_publishable_DMd9EaBCYomsCtVw2Xfv7g_u66hJ01q';
+  if (!window.fetch || window.fetch.__qlmsViolLog) return;
+  var orig = window.fetch.bind(window);
+
+  function send(bodyText, auth) {
+    try {
+      var d = JSON.parse(bodyText || '{}');
+      if (!d || !d.academy_id || !d.sender_id || !d.recipient_id || !d.body) return;
+      orig(SUPA + '/rest/v1/rpc/log_contact_violation', {
+        method: 'POST',
+        headers: { apikey: KEY, Authorization: auth || ('Bearer ' + KEY), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_academy: d.academy_id, p_sender: d.sender_id, p_recipient: d.recipient_id, p_body: d.body })
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  var patched = function (input, init) {
+    var url = typeof input === 'string' ? input : ((input && input.url) || '');
+    var opt = init || {};
+    var method = String(opt.method || (input && input.method) || 'GET').toUpperCase();
+    var isMsg = method === 'POST' && /\/rest\/v1\/messages(\?|$)/.test(url);
+    var bodyText = opt.body;
+    var auth = (opt.headers && (opt.headers.Authorization || opt.headers.authorization)) || null;
+    var p = orig(input, init);
+    if (!isMsg) return p;
+    return p.then(function (res) {
+      try {
+        if (res && res.ok === false && res.clone) {
+          res.clone().text().then(function (txt) {
+            if (/contact_blocked/.test(txt)) send(bodyText, auth);
+          }).catch(function () {});
+        }
+      } catch (e) {}
+      return res;
+    });
+  };
+  patched.__qlmsViolLog = true;
+  window.fetch = patched;
+})();
