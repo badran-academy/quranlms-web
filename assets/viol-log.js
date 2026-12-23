@@ -42,4 +42,36 @@
   };
   patched.__qlmsViolLog = true;
   window.fetch = patched;
+
+  // a menu link for the admin, so the page is reachable without waiting for a call
+  function menuLink() {
+    try {
+      if (document.getElementById('qf-viol-link')) return;
+      var s = null;
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('-auth-token') >= 0) {
+          var v = JSON.parse(localStorage.getItem(k));
+          s = v && (v.access_token ? v : v.currentSession || v.session);
+          if (s && s.access_token) break;
+        }
+      }
+      if (!s || !s.user) return;
+      orig(SUPA + '/rest/v1/memberships?select=role&profile_id=eq.' + s.user.id + '&active=eq.true', {
+        headers: { apikey: KEY, Authorization: 'Bearer ' + s.access_token }
+      }).then(function (r) { return r.json(); }).then(function (rows) {
+        if (!rows || !rows.some(function (m) { return m.role === 'admin' || m.role === 'supervisor'; })) return;
+        if (document.getElementById('qf-viol-link')) return;
+        var nav = document.querySelector('nav, aside, .sidebar, .menu') || document.body;
+        var a = document.createElement('a');
+        a.id = 'qf-viol-link';
+        a.href = './violations.html';
+        a.textContent = '⚠️ سجل المخالفات';
+        a.style.cssText = 'display:block;margin:6px 0;padding:8px 10px;border-radius:10px;background:#efece0;color:#1f2937;text-decoration:none;font-size:14px';
+        nav.appendChild(a);
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(menuLink, 1500); });
+  else setTimeout(menuLink, 1500);
 })();
