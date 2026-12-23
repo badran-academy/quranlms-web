@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>سجل المخالفات — أكاديمية بدران</title>
+<style>
+  body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f7f4ea;color:#1f2937;margin:0;padding:16px}
+  h1{font-size:20px;margin:4px 0 12px}
+  .card{background:#fff;border:1px solid #e5e0cf;border-radius:14px;padding:12px;margin-bottom:10px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .muted{color:#6b7280;font-size:13px}
+  button{border:0;border-radius:10px;padding:7px 12px;font-size:14px;cursor:pointer}
+  .pri{background:#166534;color:#fff}
+  .sec{background:#efece0;color:#1f2937}
+  .dan{background:#fee2e2;color:#991b1b;text-decoration:none;border-radius:10px;padding:7px 12px;font-size:14px;display:inline-block}
+  .err{color:#b91c1c;font-size:14px;margin:8px 0}
+  .pill{background:#efece0;border-radius:999px;padding:2px 8px;font-size:12px;color:#374151}
+  .pill.red{background:#fee2e2;color:#991b1b}
+  .body{margin-top:8px;background:#faf8f0;border:1px dashed #e5e0cf;border-radius:10px;padding:8px;font-size:14px;white-space:pre-wrap;word-break:break-word}
+  select{border:1px solid #ddd6c2;border-radius:10px;padding:7px 10px;font-size:14px;background:#fff}
+  a.rec{color:#1b7a3d;font-size:14px}
+</style>
+</head>
+<body>
+<h1>سجل المخالفات</h1>
+<div class="muted" id="who"></div>
+<div id="msg"></div>
+<div class="row" style="margin:10px 0">
+  <label class="muted" for="tch">المعلم:</label>
+  <select id="tch"><option value="">كل المعلمين</option></select>
+</div>
+<div id="list"></div>
+<div class="muted" style="margin-top:14px">لو زرار «فصل المعلم» ما فتحش تبويب الفريق، افتح التطبيق واختار «الفريق» وحدد المعلم.</div>
+<script>
+(function(){
+  var SUPA='https://cepwwgtnfefljgwmrwma.supabase.co';
+  var KEY='sb_publishable_DMd9EaBCYomsCtVw2Xfv7g_u66hJ01q';
+  function session(){try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('-auth-token')>=0){var v=JSON.parse(localStorage.getItem(k));var s=v&&(v.access_token?v:v.currentSession||v.session);if(s&&s.access_token)return s}}}catch(e){}return null}
+  var S=session();
+  function hdr(extra){var h={apikey:KEY,Authorization:'Bearer '+(S?S.access_token:KEY)};if(extra)Object.assign(h,extra);return h}
+  function say(t,cls){document.getElementById('msg').innerHTML='<div class="'+(cls||'muted')+'">'+t+'</div>'}
+  function dfmt(s){var d=new Date(s);return d.toLocaleDateString('ar-EG')+' '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})}
+  async function api(path,opt){var r=await fetch(SUPA+path,Object.assign({headers:hdr()},opt||{}));var t=await r.text();if(!r.ok)throw new Error(r.status+' '+(t||'').slice(0,160));return t?JSON.parse(t):null}
+  var ALL=[];
+  function kindLabel(k){return k==='link'?'لينك':'رقم تليفون'}
+  function roleLabel(r){return r==='teacher'?'معلم':r==='assistant'?'مساعد':r==='student'?'طالب':r==='parent'?'ولي أمر':(r||'')}
+  function draw(){
+    var pick=document.getElementById('tch').value;
+    var box=document.getElementById('list');
+    var rows=ALL.filter(function(r){return !pick||r.sender_id===pick});
+    if(!rows.length){box.innerHTML='<div class="card muted">مفيش مخالفات مسجلة'+(pick?' للمعلم ده':'')+'.</div>';return}
+    box.innerHTML='';
+    rows.forEach(function(r){
+      var el=document.createElement('div'); el.className='card';
+      var head=document.createElement('div'); head.className='row';
+      var t=document.createElement('b'); t.style.flex='1'; t.textContent=(r.sender_name||'معلم')+' ← '+(r.recipient_name||'طالب');
+      var p1=document.createElement('span'); p1.className='pill red'; p1.textContent=kindLabel(r.kind);
+      var p2=document.createElement('span'); p2.className='pill'; p2.textContent=roleLabel(r.sender_role)+' / '+roleLabel(r.recipient_role);
+      head.appendChild(t); head.appendChild(p1); head.appendChild(p2);
+      var when=document.createElement('div'); when.className='muted'; when.textContent=dfmt(r.created_at);
+      var body=document.createElement('div'); body.className='body'; body.textContent=r.body||'';
+      el.appendChild(head); el.appendChild(when); el.appendChild(body);
+      var act=document.createElement('div'); act.className='row'; act.style.marginTop='8px';
+      if(r.call_recording_id){
+        var a=document.createElement('a'); a.className='rec'; a.href='./recordings.html?rec='+encodeURIComponent(r.call_recording_id);
+        a.textContent='🎧 التسجيل المرتبط بالمخالفة'; act.appendChild(a);
+      }
+      var b=document.createElement('a'); b.className='dan'; b.style.marginRight='auto';
+      b.href='./?tab=team&t='+encodeURIComponent(r.sender_id||'');
+      b.textContent='فصل المعلم';
+      act.appendChild(b);
+      el.appendChild(act);
+      box.appendChild(el);
+    });
+    document.getElementById('who').textContent=rows.length+' مخالفة';
+  }
+  async function load(){
+    if(!S){say('محتاج تسجل دخول من التطبيق الأول.','err');return}
+    try{ ALL=await api('/rest/v1/contact_violations?select=id,sender_id,sender_name,sender_role,recipient_id,recipient_name,recipient_role,kind,body,created_at,call_recording_id&order=created_at.desc&limit=300'); }
+    catch(e){ say('مش قادر أقرأ السجل: '+e.message,'err'); return; }
+    var seen={}, sel=document.getElementById('tch');
+    ALL.forEach(function(r){
+      if(!r.sender_id||seen[r.sender_id])return; seen[r.sender_id]=1;
+      var o=document.createElement('option'); o.value=r.sender_id; o.textContent=r.sender_name||'معلم'; sel.appendChild(o);
+    });
+    sel.onchange=draw;
+    draw();
+  }
+  load();
+})();
+</script>
+</body>
+</html>
