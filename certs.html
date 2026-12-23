@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>أكواد الشهادات — أكاديمية بدران</title>
+<style>
+  body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f7f4ea;color:#1f2937;margin:0;padding:16px}
+  h1{font-size:20px;margin:4px 0 12px}
+  .card{background:#fff;border:1px solid #e5e0cf;border-radius:14px;padding:12px;margin-bottom:10px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .muted{color:#6b7280;font-size:13px}
+  button{border:0;border-radius:10px;padding:7px 12px;font-size:14px;cursor:pointer}
+  .pri{background:#166534;color:#fff}
+  .sec{background:#efece0;color:#1f2937}
+  .code{font-family:ui-monospace,Menlo,monospace;letter-spacing:2px;font-size:16px;font-weight:700;background:#f3f4f6;border-radius:8px;padding:2px 8px}
+  .err{color:#b91c1c;font-size:14px;margin:8px 0}
+</style>
+</head>
+<body>
+<h1>أكواد الشهادات</h1>
+<div class="muted" id="who"></div>
+<div id="msg"></div>
+<div id="list"></div>
+<div class="muted" style="margin-top:14px">كل شهادة ليها كود تحقق. اللي عنده الشهادة يقدر يفتح صفحة التحقق ويكتب الكود ويتأكد إنها صحيحة.</div>
+<script>
+(function(){
+  var SUPA='https://cepwwgtnfefljgwmrwma.supabase.co';
+  var KEY='sb_publishable_DMd9EaBCYomsCtVw2Xfv7g_u66hJ01q';
+  function session(){try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('-auth-token')>=0){var v=JSON.parse(localStorage.getItem(k));var s=v&&(v.access_token?v:v.currentSession||v.session);if(s&&s.access_token)return s}}}catch(e){}return null}
+  var S=session();
+  function hdr(extra){var h={apikey:KEY,Authorization:'Bearer '+(S?S.access_token:KEY)};if(extra)Object.assign(h,extra);return h}
+  function say(t,cls){var m=document.getElementById('msg'); m.textContent=''; var d=document.createElement('div'); d.className=(cls||'muted'); d.textContent=t; m.appendChild(d)}
+  async function api(path){var r=await fetch(SUPA+path,{headers:hdr()}); var t=await r.text(); if(!r.ok) throw new Error(r.status+' '+(t||'').slice(0,120)); return t?JSON.parse(t):null}
+  async function load(){
+    if(!S){ say('محتاج تسجل دخول من التطبيق الأول.','err'); return; }
+    var certs, studs;
+    try{
+      certs = await api('/rest/v1/certificates?select=id,student_id,title,issued_on,code,signer_name&order=issued_on.desc&limit=300');
+      studs = await api('/rest/v1/students?select=id,full_name');
+    }catch(e){ say('مش قادر أقرأ الشهادات: '+e.message,'err'); return; }
+    var names={}; (studs||[]).forEach(function(s){ names[s.id]=s.full_name; });
+    var box=document.getElementById('list'); box.textContent='';
+    if(!certs || !certs.length){ var em=document.createElement('div'); em.className='card muted'; em.textContent='مفيش شهادات لسه.'; box.appendChild(em); return; }
+    certs.forEach(function(c){
+      var el=document.createElement('div'); el.className='card';
+      var head=document.createElement('div'); head.className='row';
+      var t=document.createElement('b'); t.style.flex='1'; t.textContent=c.title||'شهادة'; head.appendChild(t);
+      var cd=document.createElement('span'); cd.className='code'; cd.textContent=c.code||'—'; head.appendChild(cd);
+      el.appendChild(head);
+      var sub=document.createElement('div'); sub.className='muted'; sub.textContent=(names[c.student_id]||'طالب')+' · '+(c.issued_on||'')+(c.signer_name?' · '+c.signer_name:'');
+      el.appendChild(sub);
+      var act=document.createElement('div'); act.className='row'; act.style.marginTop='8px';
+      var link=document.createElement('button'); link.className='sec'; link.textContent='نسخ لينك التحقق';
+      link.onclick=function(){
+        var url=location.origin+location.pathname.replace(/certs\.html$/,'')+'verify.html?c='+encodeURIComponent(c.code||'');
+        (navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(function(){ link.textContent='اتنسخ ✓'; setTimeout(function(){link.textContent='نسخ لينك التحقق';},2000); }).catch(function(){ say(url); });
+      };
+      var open=document.createElement('a'); open.className='sec'; open.style.textDecoration='none'; open.style.padding='7px 12px'; open.style.borderRadius='10px';
+      open.href='./verify.html?c='+encodeURIComponent(c.code||''); open.target='_blank'; open.textContent='فتح صفحة التحقق';
+      act.appendChild(link); act.appendChild(open);
+      el.appendChild(act);
+      box.appendChild(el);
+    });
+    document.getElementById('who').textContent=certs.length+' شهادة';
+  }
+  load();
+})();
+</script>
+</body>
+</html>
