@@ -1,6 +1,8 @@
 [
 "assets/attendance-v155.js",
 "assets/autocache-v155.js",
+"assets/call-notice.js",
+"assets/call-rec.js",
 "assets/certs-v155.js",
 "assets/claim-v209.js",
 "assets/dlcenter-v155.js",
@@ -14,6 +16,7 @@
 "assets/index-v210.js",
 "assets/lib-v155.js",
 "assets/memo-v155.js",
+"assets/messages-notice.js",
 "assets/more-v155.js",
 "assets/mushaf-fit-v221.js",
 "assets/night-CFUWCdgY.js",
@@ -29,10 +32,10 @@
 "assets/supabase-core.js",
 "assets/vendor-react-D0RUMPTR.js",
 "assets/vendor-supabase-CJ_NMJDM.js",
+"assets/viol-jump.js",
+"assets/viol-log.js",
 "assets/wa-SChVCqUD.js",
 "icon-192.png",
 "icon.svg",
-"manifest.webmanifest",
-"assets/messages-notice.js",
-"assets/call-rec.js"
+"manifest.webmanifest"
 ]
