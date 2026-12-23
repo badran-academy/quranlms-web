@@ -34,6 +34,12 @@
   async function api(path){var r=await fetch(SUPA+path,{headers:hdr()}); var t=await r.text(); if(!r.ok) throw new Error(r.status+' '+(t||'').slice(0,120)); return t?JSON.parse(t):null}
   async function load(){
     if(!S){ say('محتاج تسجل دخول من التطبيق الأول.','err'); return; }
+    // the page is for the academy administration: check the role, not just the link
+    try{
+      var me = await api('/rest/v1/memberships?select=role,active&profile_id=eq.'+S.user.id+'&active=eq.true');
+      var ok = (me||[]).some(function(m){ return m.role==='admin' || m.role==='supervisor'; });
+      if(!ok){ document.getElementById('list').textContent=''; say('الصفحة دي للإدارة بس.','err'); return; }
+    }catch(e){ say('مش قادر أتأكد من صلاحيتك: '+e.message,'err'); return; }
     var certs, studs;
     try{
       certs = await api('/rest/v1/certificates?select=id,student_id,title,issued_on,code,signer_name&order=issued_on.desc&limit=300');
