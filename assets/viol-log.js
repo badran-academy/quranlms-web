@@ -63,6 +63,14 @@
         if (!rows || !rows.some(function (m) { return m.role === 'admin' || m.role === 'supervisor'; })) return;
         if (document.getElementById('qf-viol-link')) return;
         var nav = document.querySelector('nav, aside, .sidebar, .menu') || document.body;
+        if (!document.getElementById('qf-certs-link')) {
+          var c = document.createElement('a');
+          c.id = 'qf-certs-link';
+          c.href = './certs.html';
+          c.textContent = '🎓 أكواد الشهادات';
+          c.style.cssText = 'display:block;margin:6px 0;padding:8px 10px;border-radius:10px;background:#efece0;color:#1f2937;text-decoration:none;font-size:14px';
+          nav.appendChild(c);
+        }
         var a = document.createElement('a');
         a.id = 'qf-viol-link';
         a.href = './violations.html';
