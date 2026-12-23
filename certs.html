@@ -53,11 +53,11 @@
       var act=document.createElement('div'); act.className='row'; act.style.marginTop='8px';
       var link=document.createElement('button'); link.className='sec'; link.textContent='نسخ لينك التحقق';
       link.onclick=function(){
-        var url=location.origin+location.pathname.replace(/certs\.html$/,'')+'verify.html?c='+encodeURIComponent(c.code||'');
+        var url=location.origin+location.pathname.replace(/certs\.html$/,'')+'cert-check.html?c='+encodeURIComponent(c.code||'');
         (navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(function(){ link.textContent='اتنسخ ✓'; setTimeout(function(){link.textContent='نسخ لينك التحقق';},2000); }).catch(function(){ say(url); });
       };
       var open=document.createElement('a'); open.className='sec'; open.style.textDecoration='none'; open.style.padding='7px 12px'; open.style.borderRadius='10px';
-      open.href='./verify.html?c='+encodeURIComponent(c.code||''); open.target='_blank'; open.textContent='فتح صفحة التحقق';
+      open.href='./cert-check.html?c='+encodeURIComponent(c.code||''); open.target='_blank'; open.textContent='فتح صفحة التحقق';
       act.appendChild(link); act.appendChild(open);
       el.appendChild(act);
       box.appendChild(el);
