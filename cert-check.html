@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>التحقق من شهادة — أكاديمية بدران</title>
+<style>
+  body{font-family:system-ui,"Noto Sans Arabic",Tahoma,sans-serif;background:#f3ead0;color:#222;margin:0;padding:20px;line-height:1.9}
+  main{max-width:520px;margin:0 auto;background:#fff;border:1px solid #e3d7b5;border-radius:14px;padding:18px 20px}
+  h1{font-size:20px;color:#1b5e20;margin:0 0 10px}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  input{flex:1;min-width:160px;border:1px solid #ddd6c2;border-radius:10px;padding:9px 11px;font-size:16px;text-align:center;letter-spacing:2px}
+  button{border:0;border-radius:10px;padding:9px 14px;font-size:15px;background:#166534;color:#fff;cursor:pointer}
+  .muted{color:#6b7280;font-size:13px}
+  .ok{border:1px solid #bbf7d0;background:#f0fdf4;border-radius:12px;padding:12px;margin-top:14px}
+  .bad{border:1px solid #fecaca;background:#fef2f2;border-radius:12px;padding:12px;margin-top:14px;color:#991b1b}
+  .k{color:#6b7280;font-size:13px}
+  .v{font-weight:700}
+  footer{margin-top:16px;font-size:13px;color:#555;text-align:center}
+</style>
+</head>
+<body>
+<main>
+  <h1>التحقق من شهادة</h1>
+  <div class="muted">اكتب كود التحقق المطبوع على الشهادة.</div>
+  <div class="row" style="margin-top:10px">
+    <input id="code" placeholder="مثال: A1B2C3D4" autocomplete="off" spellcheck="false">
+    <button id="go">تحقق</button>
+  </div>
+  <div id="out"></div>
+  <footer><a href="./">أكاديمية بدران</a></footer>
+</main>
+<script>
+(function(){
+  var SUPA='https://cepwwgtnfefljgwmrwma.supabase.co';
+  var KEY='sb_publishable_DMd9EaBCYomsCtVw2Xfv7g_u66hJ01q';
+  var out=document.getElementById('out');
+  var inp=document.getElementById('code');
+  function row(k,v){ var d=document.createElement('div'); var a=document.createElement('span'); a.className='k'; a.textContent=k+': '; var b=document.createElement('span'); b.className='v'; b.textContent=v||'—'; d.appendChild(a); d.appendChild(b); return d; }
+  async function check(code){
+    out.textContent='';
+    if(!code || code.trim().length<4){ var e=document.createElement('div'); e.className='bad'; e.textContent='اكتب الكود كامل.'; out.appendChild(e); return; }
+    try{
+      var r=await fetch(SUPA+'/rest/v1/rpc/verify_certificate',{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify({p_code:code.trim()})});
+      var d=await r.json();
+      if(!d || !d.ok){ var b=document.createElement('div'); b.className='bad'; b.textContent='مفيش شهادة بالكود ده.'; out.appendChild(b); return; }
+      var box=document.createElement('div'); box.className='ok';
+      var h=document.createElement('div'); h.className='v'; h.style.fontSize='17px'; h.textContent='✓ شهادة صحيحة'; box.appendChild(h);
+      box.appendChild(row('الشهادة', d.title));
+      box.appendChild(row('الطالب', d.student));
+      box.appendChild(row('تاريخ الإصدار', d.issued_on));
+      box.appendChild(row('التوقيع', d.signer));
+      box.appendChild(row('الأكاديمية', d.academy));
+      out.appendChild(box);
+    }catch(e){ var e2=document.createElement('div'); e2.className='bad'; e2.textContent='مش قادر أتحقق دلوقتي، جرّب تاني.'; out.appendChild(e2); }
+  }
+  document.getElementById('go').onclick=function(){ check(inp.value); };
+  inp.addEventListener('keydown',function(e){ if(e.key==='Enter') check(inp.value); });
+  var q=new URLSearchParams(location.search).get('c');
+  if(q){ inp.value=q; check(q); }
+})();
+</script>
+</body>
+</html>
