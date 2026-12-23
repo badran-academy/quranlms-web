@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تسجيلات المكالمات — أكاديمية بدران</title>
+<style>
+  body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f7f4ea;color:#1f2937;margin:0;padding:16px}
+  h1{font-size:20px;margin:4px 0 12px}
+  .card{background:#fff;border:1px solid #e5e0cf;border-radius:14px;padding:12px;margin-bottom:10px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .muted{color:#6b7280;font-size:13px}
+  button{border:0;border-radius:10px;padding:7px 12px;font-size:14px;cursor:pointer}
+  .pri{background:#166534;color:#fff}
+  .sec{background:#efece0;color:#1f2937}
+  .dan{background:#fee2e2;color:#991b1b}
+  audio{width:100%;margin-top:8px}
+  .err{color:#b91c1c;font-size:14px;margin:8px 0}
+  .pill{background:#efece0;border-radius:999px;padding:2px 8px;font-size:12px}
+</style>
+</head>
+<body>
+<h1>تسجيلات المكالمات</h1>
+<div class="muted" id="who"></div>
+<div id="msg"></div>
+<div id="list"></div>
+<script>
+(function(){
+  var SUPA='https://cepwwgtnfefljgwmrwma.supabase.co';
+  var KEY='sb_publishable_DMd9EaBCYomsCtVw2Xfv7g_u66hJ01q';
+  function session(){try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('-auth-token')>=0){var v=JSON.parse(localStorage.getItem(k));var s=v&&(v.access_token?v:v.currentSession||v.session);if(s&&s.access_token)return s}}}catch(e){}return null}
+  var S=session();
+  function hdr(extra){var h={apikey:KEY,Authorization:'Bearer '+(S?S.access_token:KEY)};if(extra)Object.assign(h,extra);return h}
+  function say(t,cls){document.getElementById('msg').innerHTML='<div class="'+(cls||'muted')+'">'+t+'</div>'}
+  function nfmt(b){return b>1048576?(b/1048576).toFixed(1)+' م.ب':Math.round(b/1024)+' ك.ب'}
+  function dfmt(s){var d=new Date(s);return d.toLocaleDateString('ar-EG')+' '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})}
+  function mfmt(s){var m=Math.floor(s/60),x=s%60;return m+':'+String(x).padStart(2,'0')}
+  async function api(path,opt){var r=await fetch(SUPA+path,Object.assign({headers:hdr()},opt||{}));var t=await r.text();if(!r.ok)throw new Error(r.status+' '+(t||'').slice(0,120));return t?JSON.parse(t):null}
+  async function load(){
+    if(!S){say('محتاج تسجل دخول من التطبيق الأول.','err');return}
+    var list;
+    try{ list=await api('/rest/v1/call_recordings?select=id,participants,started_at,duration_sec,byte_size,storage_path,status,note&order=started_at.desc&limit=200'); }
+    catch(e){ say('مش قادر أقرأ التسجيلات: '+e.message,'err'); return; }
+    var box=document.getElementById('list');
+    if(!list.length){ box.innerHTML='<div class="card muted">مفيش تسجيلات لسه.</div>'; return; }
+    box.innerHTML='';
+    list.forEach(function(r){
+      var names=(r.participants||[]).map(function(p){return p.name||p.role}).join(' — ');
+      var el=document.createElement('div'); el.className='card';
+      el.innerHTML='<div class="row"><b style="flex:1">'+(names||'مكالمة')+'</b>'+
+        (r.status==='deleted'?'<span class="pill">اتمسح تلقائيًا</span>':'')+'</div>'+
+        '<div class="muted">'+dfmt(r.started_at)+' · '+mfmt(r.duration_sec||0)+' · '+nfmt(r.byte_size||0)+'</div>';
+      if(r.status==='ready'){
+        var row=document.createElement('div'); row.className='row'; row.style.marginTop='8px';
+        var play=document.createElement('button'); play.className='pri'; play.textContent='تشغيل';
+        var dl=document.createElement('button'); dl.className='sec'; dl.textContent='تنزيل';
+        var del=document.createElement('button'); del.className='dan'; del.textContent='حذف';
+        var slot=document.createElement('div'); slot.style.flexBasis='100%';
+        play.onclick=async function(){ try{ var s=await api('/storage/v1/object/sign/call-recordings/'+encodeURI(r.storage_path),{method:'POST',headers:hdr({'Content-Type':'application/json'}),body:JSON.stringify({expiresIn:3600})}); var url=SUPA+'/storage/v1'+s.signedURL.replace('/object/sign','/object/sign'); slot.innerHTML=''; var a=document.createElement('audio'); a.controls=true; a.src=url; slot.appendChild(a);}catch(e){slot.textContent='مش قادر أشغل الملف: '+e.message} };
+        dl.onclick=async function(){ try{ var s=await api('/storage/v1/object/sign/call-recordings/'+encodeURI(r.storage_path),{method:'POST',headers:hdr({'Content-Type':'application/json'}),body:JSON.stringify({expiresIn:3600})}); var a=document.createElement('a'); a.href=SUPA+'/storage/v1'+s.signedURL; a.download=(r.storage_path.split('/').pop()||'recording.webm'); document.body.appendChild(a); a.click(); a.remove(); }catch(e){say('التنزيل فشل: '+e.message,'err')} };
+        del.onclick=async function(){ if(!confirm('تحذف التسجيل ده نهائيًا؟')) return;
+          try{
+            await fetch(SUPA+'/storage/v1/object/call-recordings/'+encodeURI(r.storage_path),{method:'DELETE',headers:hdr()});
+            await api('/rest/v1/call_recordings?id=eq.'+r.id,{method:'DELETE'});
+            load();
+          }catch(e){ say('الحذف فشل: '+e.message,'err') } };
+        row.appendChild(play); row.appendChild(dl); row.appendChild(del);
+        el.appendChild(row); el.appendChild(slot);
+      }
+      box.appendChild(el);
+    });
+    document.getElementById('who').textContent=list.length+' تسجيل';
+  }
+  load();
+})();
+</script>
+</body>
+</html>
