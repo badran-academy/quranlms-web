@@ -136,9 +136,8 @@
     } catch (e) { render('الرفع فشل'); setTimeout(function () { render(); }, 3000); }
   }
   var acad = null, parts = [];
-  async function onRoom(d) {
-    d = d || {};
-    st.roomKey = d.call_id ? String(d.call_id) : ('room:' + (d.student_name || 'call'));
+  window.addEventListener('qlms-room', async function (ev) {
+    var d = (ev && ev.detail) || {};
     var m = await whoami();
     if (!m) return;                       // students and teachers never get the button
     acad = m.academy_id; st.acad = acad;
@@ -146,31 +145,20 @@
     if (d.student_name) parts.push({ role: 'student', name: d.student_name });
     st.parts = parts;
     st.call = { call_id: d.call_id || null, student_name: d.student_name || '' };
-    // recording is turned off: the code stays, nothing is drawn on the call screen
+    st.roomKey = d.call_id ? String(d.call_id) : ('room:' + (d.student_name || 'call'));
+    render();
     addMenuLink();
-  }
-  // the app announces a room two ways: qlms-room (room call) and qlms-p2p (direct call).
-  // Both carry the same call_id, so the record button works on either kind.
-  window.addEventListener('qlms-room', function (ev) {
-    var d = (ev && ev.detail) || {};
-    onRoom({ call_id: d.call_id || null, student_name: d.student_name || '' });
   });
-  window.addEventListener('qlms-p2p', function (ev) {
-    var d = (ev && ev.detail) || {};
-    onRoom({ call_id: d.call_id || null, student_name: d.peer_name || '' });
-  });
-
   function addMenuLink() {
+    if (document.getElementById('qf-rec-link')) return;
     var nav = document.querySelector('nav, aside, .sidebar, .menu') || null;
     var host = nav || document.body;
-    if (!document.getElementById('qf-viol-link')) {
-      var v = document.createElement('a');
-      v.id = 'qf-viol-link';
-      v.href = './violations.html';
-      v.textContent = '⚠️ سجل المخالفات';
-      v.style.cssText = 'display:block;margin:6px 0;padding:8px 10px;border-radius:10px;background:#efece0;color:#1f2937;text-decoration:none;font-size:14px';
-      host.appendChild(v);
-    }
+    var a = document.createElement('a');
+    a.id = 'qf-rec-link';
+    a.href = './recordings.html';
+    a.textContent = '🎙️ تسجيلات المكالمات';
+    a.style.cssText = 'display:block;margin:6px 0;padding:8px 10px;border-radius:10px;background:#efece0;color:#1f2937;text-decoration:none;font-size:14px';
+    host.appendChild(a);
   }
   // the room closes: stop and save whatever was recorded
   window.addEventListener('pagehide', function () { if (st.mr) stop(); });
