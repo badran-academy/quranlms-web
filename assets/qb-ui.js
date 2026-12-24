@@ -1635,7 +1635,7 @@
     var ROLE_AR = { admin: 'المدير', supervisor: 'المشرف', teacher: 'المعلم', assistant: 'المعلم المساعد', parent: 'ولي الأمر', student: 'الطالب' };
     var CHOICES = [
       { v: 'teacher', l: 'معلم' },
-      { v: 'assistant', l: 'معلم مساعد' },
+      { v: 'assistant', l: 'معلم مراجعة' },
       { v: 'supervisor', l: 'مشرف' },
       { v: 'admin', l: 'مدير' }
     ];
