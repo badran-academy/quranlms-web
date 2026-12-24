@@ -304,7 +304,23 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
       try {
         if (document.getElementById('qb-imgitem')) return;
         var items = [].slice.call(document.querySelectorAll('.qb-item'));
-        if (!items.length) return;
+        if (!items.length) {
+          var host = null;
+          var btns = [].slice.call(document.querySelectorAll('button'));
+          for (var i = 0; i < btns.length; i++) { if (btns[i].textContent.indexOf('حفظ الصفحة') >= 0) { host = btns[i].parentNode; break; } }
+          if (!host) return;
+          var b2 = document.createElement('button');
+          b2.id = 'qb-imgitem';
+          b2.type = 'button';
+          b2.textContent = on() ? '📜 عرض الصفحة كنص' : '🖼 عرض الصفحة كصورة';
+          b2.style.cssText = 'margin-inline-start:6px';
+          b2.addEventListener('click', function () {
+            try { localStorage.setItem(KEY, on() ? '0' : '1'); } catch (e) {}
+            location.reload();
+          });
+          host.appendChild(b2);
+          return;
+        }
         var b = document.createElement('button');
         b.id = 'qb-imgitem';
         b.type = 'button';
