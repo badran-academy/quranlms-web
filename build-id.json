@@ -1,0 +1,5 @@
+{
+ "id": "c1c851fbb298",
+ "files": 45,
+ "note": "content hash of index.html + every file in assets-list.json; rewrite on every deploy"
+}
