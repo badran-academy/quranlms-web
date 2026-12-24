@@ -9,6 +9,7 @@ const FALLBACK_VER = 'v240'
 let SHELL = 'qlms-shell-' + FALLBACK_VER
 let ASSETS = 'qlms-assets-' + FALLBACK_VER
 const META = 'qlms-meta-v1'
+const BUILD_ID_URL = 'build-id.json'
 const hash = (src) => {
   let x = 5381
   for (let i = 0; i < src.length; i++) x = ((x * 33) ^ src.charCodeAt(i)) >>> 0
@@ -21,53 +22,51 @@ const writeMeta = async (key, val) => {
   try { const m = await caches.open(META); await m.put(self.registration.scope + key, new Response(JSON.stringify(val))) } catch {}
 }
 const applyGen = (gen) => { SHELL = 'qlms-shell-' + gen; ASSETS = 'qlms-assets-' + gen }
-// Start from the generation already saved on this device, so the first paint never waits on the network.
-const deployReady = (async () => {
+// The generation is written at deploy time into build-id.json: a plain content hash of index.html plus every
+// file in assets-list.json. It never depends on who asks or on how the server compresses the answer, so the
+// same deploy always gives the same id. If that file is missing the worker falls back to a hash of the shell
+// and the asset list, which still moves whenever either of those changes.
+const readBuildId = async () => {
   const base = self.registration.scope
-  const saved = await readMeta('__audit')
-  if (saved && saved.gen) { applyGen(saved.gen); return }
-  const get = (u) => Promise.race([
-    fetch(u, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')),
-    new Promise((res) => setTimeout(() => res(''), 2500))
-  ]).catch(() => '')
   try {
-    const [h, l] = await Promise.all([get(base), get(base + 'assets-list.json')])
-    if (h) { const gen = hash(h + '|' + l); applyGen(gen); await writeMeta('__audit', { gen, tags: {}, ts: 0 }) }
+    const res = await Promise.race([
+      fetch(base + BUILD_ID_URL + '?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 3000))
+    ])
+    if (res && res.ok) { const j = await res.json(); if (j && typeof j.id === 'string' && /^[a-z0-9]{4,32}$/.test(j.id)) return j.id }
   } catch {}
-})()
-// The generation has to move when ANY shipped file changes, not only when index.html does. A hand-edited
-// bundle keeps its filename, so its ETag is the only sign that it is new. This audit asks every asset in
-// assets-list.json for its ETag (HEAD, no bodies, multiplexed over HTTP/2), fingerprints the whole set, and
-// when the set has moved it drops the stale caches so the next open refetches everything. It runs in the
-// background, at most once every 30 minutes per device, and never blocks a request.
-const auditAssets = async () => {
-  const base = self.registration.scope
   try {
-    const prev = (await readMeta('__audit')) || { gen: '', tags: {}, ts: 0 }
-    if (prev.ts && Date.now() - prev.ts < 30 * 60 * 1000) return
-    const lr = await fetch(base + 'assets-list.json', { cache: 'no-store' })
-    if (!lr.ok) return
-    const list = await lr.json()
-    if (!Array.isArray(list) || !list.length) return
-    const hr = await fetch(base, { cache: 'no-store' })
-    const html = hr.ok ? await hr.text() : ''
-    const tags = {}
-    await Promise.all(list.map(async (p) => {
-      try {
-        const res = await fetch(new URL(p, base).href, { method: 'HEAD', cache: 'no-store' })
-        if (res.ok) tags[p] = res.headers.get('etag') || res.headers.get('last-modified') || String(res.headers.get('content-length') || '')
-      } catch {}
-    }))
-    const keys = Object.keys(tags).sort()
-    const gen = hash(html + '|' + keys.map((k) => k + ':' + tags[k]).join('|'))
-    const moved = !!prev.gen && Object.keys(prev.tags || {}).length > 0 && prev.gen !== gen
-    await writeMeta('__audit', { gen, tags, ts: Date.now() })
-    if (moved) {
-      const ks = await caches.keys()
-      await Promise.all(ks.filter((k) => k.indexOf('qlms-shell-') === 0 || k.indexOf('qlms-assets-') === 0).map((k) => caches.delete(k)))
-    }
+    const get = (u) => fetch(u, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).catch(() => '')
+    const [h, l] = await Promise.all([get(base), get(base + 'assets-list.json')])
+    if (h) return hash(h + '|' + l)
+  } catch {}
+  return ''
+}
+// Only the current generation's caches stay on the device; older ones are dropped as soon as a new id is in use.
+const dropOldGens = async () => {
+  try {
+    const ks = await caches.keys()
+    await Promise.all(ks.filter((k) => (k.indexOf('qlms-shell-') === 0 || k.indexOf('qlms-assets-') === 0) && k !== SHELL && k !== ASSETS).map((k) => caches.delete(k)))
   } catch {}
 }
+const deployReady = (async () => {
+  const saved = await readMeta('__audit')
+  if (saved && saved.gen) { applyGen(saved.gen); dropOldGens(); return }
+  const id = await readBuildId()
+  if (id) { applyGen(id); await writeMeta('__audit', { gen: id, ts: Date.now() }) }
+})()
+// A deploy that lands while this worker is alive is picked up on the next start: the new id is stored now,
+// the old generation's caches are dropped at that start, and everything is fetched once from the new one.
+const refreshGen = async () => {
+  try {
+    const id = await readBuildId()
+    if (!id) return
+    const cur = SHELL.indexOf('qlms-shell-') === 0 ? SHELL.slice('qlms-shell-'.length) : ''
+    if (id === cur) return
+    await writeMeta('__audit', { gen: id, ts: Date.now() })
+  } catch {}
+}
+setTimeout(() => { refreshGen() }, 5000)
 // Every cache handle is opened through these, so a request that arrives while the deploy fingerprint is
 // still being read waits for the right names instead of filling the fallback cache.
 const openShell = () => deployReady.then(() => caches.open(SHELL))
@@ -110,9 +109,6 @@ const precacheAll = async () => {
   } catch { /* offline: next install */ }
 
 }
-self.addEventListener('activate', () => { setTimeout(() => { auditAssets() }, 4000) })
-// Also check on every start of the worker: a device that opens the app days later still sees a new deploy.
-setTimeout(() => { auditAssets() }, 6000)
 self.addEventListener('install', (e) => {
   e.waitUntil(deployReady.then(precacheAll).catch(() => {}))
   self.skipWaiting()
