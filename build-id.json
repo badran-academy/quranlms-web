@@ -1,5 +1,5 @@
 {
- "id": "c1c851fbb298",
+ "id": "cf6ae3cc4570",
  "files": 45,
- "note": "content hash of index.html + every file in assets-list.json; rewrite on every deploy"
+ "note": "content hash of index.html + every file in assets-list.json; written by the build-id workflow"
 }
