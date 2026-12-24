@@ -250,83 +250,47 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
   window.addEventListener('load',run);
 })();
 
-/* paper trial: the page drawn from a fixed image of our own rendering, so nothing reflows, shakes or
-   re-wraps when he scrolls, selects or copies. The image is generated from this build at a fixed width and
-   lives at pages/app/pNNN.webp; if a page has no image yet it falls back to the printed Madinah scan.
-   Off unless ?paper=trial is in the URL, so every other page and mode is untouched. */
+/* page image mode: his own pages, drawn as a fixed image of this build's rendering so nothing
+   reflows, shakes or re-wraps when he scrolls, selects or copies. Every page box gets its own
+   image from pages/app/pNNN.webp; the text stays in the DOM (hidden) so paging, the slider and
+   audio keep working untouched. On by default; turn it off from the mushaf menu. */
 (function () {
   try {
-    if (localStorage.getItem('qb_img') !== '1') return;
+    var KEY = 'qb_img';
+    function on() { try { return localStorage.getItem(KEY) !== '0'; } catch (e) { return true; } }
+    function sync() {
+      var hosts = document.querySelectorAll('[data-qbc]');
+      for (var i = 0; i < hosts.length; i++) {
+        var host = hosts[i];
+        var n = parseInt(host.getAttribute('data-qbc'), 10);
+        if (!n) continue;
+        var p3 = ('00' + n).slice(-3);
+        var src = './pages/app/p' + p3 + '.webp';
+        var img = host.querySelector('[data-pageimg]');
+        if (!on()) { if (img) img.parentNode.removeChild(img); continue; }
+        if (host.style.position !== 'relative' && host.style.position !== 'absolute') host.style.position = 'relative';
+        if (!img) {
+          img = document.createElement('img');
+          img.setAttribute('data-pageimg', '1');
+          img.setAttribute('alt', '');
+          img.setAttribute('draggable', 'false');
+          img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center center;background:#fff;z-index:5;pointer-events:none;visibility:visible';
+          host.appendChild(img);
+        }
+        if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+      }
+    }
+    window.__qbImgOn = on;
+    window.__qbImgSync = sync;
     var st = document.createElement('style');
-    st.textContent = '[data-qbc] > *{visibility:hidden!important}';
+    st.textContent = '[data-qbc] > *:not([data-pageimg]){visibility:hidden!important}';
     document.head.appendChild(st);
-    var box = document.createElement('div');
-    box.setAttribute('data-trial', '1');
-    box.style.cssText = 'position:fixed;z-index:2147483000;background:#fff;pointer-events:auto;background-repeat:no-repeat;background-position:center center';
-    var seen = {};
-    function fit(u, r, done) {
-      var key = u + '@' + Math.round(r.width) + 'x' + Math.round(r.height);
-      if (key in seen) { done(seen[key]); return; }
-      var im = new Image();
-      im.onload = function () {
-        var s = Math.min(r.width / im.naturalWidth, r.height / im.naturalHeight);
-        var m = { size: (im.naturalWidth * s).toFixed(2) + 'px ' + (im.naturalHeight * s).toFixed(2) + 'px' };
-        seen[key] = m; done(m);
-      };
-      im.onerror = function () { seen[key] = null; done(null); };
-      im.src = u;
-    }
-    function tick() {
-      var host = document.querySelector('[data-qbc]');
-      if (!host) return;
-      var r = host.getBoundingClientRect();
-      if (!(r.width > 40 && r.height > 40)) return;
-      var n = parseInt(host.getAttribute('data-qbc'), 10) || 1;
-      var p3 = String(n).padStart(3, '0');
-      box.style.left = r.left + 'px'; box.style.top = r.top + 'px';
-      box.style.width = r.width + 'px'; box.style.height = r.height + 'px';
-      if (!box.parentNode) document.body.appendChild(box);
-      var app = './pages/madinah-1441/p' + p3 + '.webp', scan = './pages/madinah-1441/p' + p3 + '.webp';
-      fit(app, r, function (m) {
-        if (m) { box.style.backgroundImage = 'url("' + app + '")'; box.style.backgroundSize = m.size; return; }
-        box.style.backgroundImage = 'url("' + scan + '")';
-        box.style.backgroundSize = 'contain';
-      });
-    }
-    /* the image covers the page, so a real swipe lands on the overlay. Replay it to the page row as the
-       same touch gesture the app already understands, so paging still works with the bar gone. */
-    function replay(x0, y0, x1, y1) {
-      var host = document.querySelector('[data-qbc]');
-      if (!host) return;
-      var row = host.parentElement;
-      if (!row) return;
-      var mk = function (x) { return new Touch({ identifier: 1, target: row, clientX: x, clientY: y0, pageX: x, pageY: y0, screenX: x, screenY: y0 }); };
-      var ev = function (t, ts, ch) { row.dispatchEvent(new TouchEvent(t, { bubbles: true, cancelable: true, composed: true, touches: ts, targetTouches: ts, changedTouches: ch })); };
-      try {
-        var a = mk(x0); ev('touchstart', [a], [a]);
-        var m = mk((x0 + x1) / 2); ev('touchmove', [m], [m]);
-        var b = mk(x1); ev('touchmove', [b], [b]);
-        ev('touchend', [], [b]);
-      } catch (e) {}
-    }
-    var sx = 0, sy = 0;
-    box.addEventListener('touchstart', function (e) {
-      var t = e.touches && e.touches[0];
-      if (t) { sx = t.clientX; sy = t.clientY; }
-    }, { passive: true });
-    box.addEventListener('touchend', function (e) {
-      var t = (e.changedTouches && e.changedTouches[0]);
-      if (!t) return;
-      var dx = t.clientX - sx, dy = t.clientY - sy;
-      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) replay(sx, sy, t.clientX, t.clientY);
-    }, { passive: true });
-    setInterval(tick, 400);
-    window.addEventListener('load', tick);
-    window.addEventListener('resize', function () { setTimeout(tick, 80); });
+    setInterval(sync, 500);
+    window.addEventListener('load', sync);
+    window.addEventListener('resize', function () { setTimeout(sync, 120); });
+    sync();
   } catch (e) {}
 })();
-
-
 /* printed-page image mode: a real choice in the mushaf menu, off by default.
    The page is drawn from pages/app/pNNN.webp; the text rendering stays the default and
    nothing else on the screen changes - the bar, the page row, audio and the slider are
@@ -335,7 +299,7 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
   try {
     if (!/[?&]app=mushaf/.test(location.search)) return;
     var KEY = 'qb_img';
-    function on() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
+    function on() { try { return localStorage.getItem(KEY) !== '0'; } catch (e) { return true; } }
     function inject() {
       try {
         if (document.getElementById('qb-imgitem')) return;
