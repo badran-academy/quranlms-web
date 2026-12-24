@@ -9,31 +9,65 @@ const FALLBACK_VER = 'v240'
 let SHELL = 'qlms-shell-' + FALLBACK_VER
 let ASSETS = 'qlms-assets-' + FALLBACK_VER
 const META = 'qlms-meta-v1'
+const hash = (src) => {
+  let x = 5381
+  for (let i = 0; i < src.length; i++) x = ((x * 33) ^ src.charCodeAt(i)) >>> 0
+  return x.toString(36)
+}
+const readMeta = async (key) => {
+  try { const m = await caches.open(META); const r = await m.match(self.registration.scope + key); return r ? await r.json() : null } catch { return null }
+}
+const writeMeta = async (key, val) => {
+  try { const m = await caches.open(META); await m.put(self.registration.scope + key, new Response(JSON.stringify(val))) } catch {}
+}
+const applyGen = (gen) => { SHELL = 'qlms-shell-' + gen; ASSETS = 'qlms-assets-' + gen }
+// Start from the generation already saved on this device, so the first paint never waits on the network.
 const deployReady = (async () => {
   const base = self.registration.scope
+  const saved = await readMeta('__audit')
+  if (saved && saved.gen) { applyGen(saved.gen); return }
   const get = (u) => Promise.race([
     fetch(u, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')),
     new Promise((res) => setTimeout(() => res(''), 2500))
   ]).catch(() => '')
   try {
     const [h, l] = await Promise.all([get(base), get(base + 'assets-list.json')])
-    if (h) {
-      const src = h + '|' + l
-      let x = 5381
-      for (let i = 0; i < src.length; i++) x = ((x * 33) ^ src.charCodeAt(i)) >>> 0
-      const id = x.toString(36)
-      SHELL = 'qlms-shell-' + id
-      ASSETS = 'qlms-assets-' + id
-      try { const m = await caches.open(META); await m.put(base + '__deploy', new Response(id)) } catch {}
-      return
-    }
-  } catch {}
-  try {
-    const m = await caches.open(META)
-    const r = await m.match(base + '__deploy')
-    if (r) { const id = await r.text(); if (id) { SHELL = 'qlms-shell-' + id; ASSETS = 'qlms-assets-' + id } }
+    if (h) { const gen = hash(h + '|' + l); applyGen(gen); await writeMeta('__audit', { gen, tags: {}, ts: 0 }) }
   } catch {}
 })()
+// The generation has to move when ANY shipped file changes, not only when index.html does. A hand-edited
+// bundle keeps its filename, so its ETag is the only sign that it is new. This audit asks every asset in
+// assets-list.json for its ETag (HEAD, no bodies, multiplexed over HTTP/2), fingerprints the whole set, and
+// when the set has moved it drops the stale caches so the next open refetches everything. It runs in the
+// background, at most once every 30 minutes per device, and never blocks a request.
+const auditAssets = async () => {
+  const base = self.registration.scope
+  try {
+    const prev = (await readMeta('__audit')) || { gen: '', tags: {}, ts: 0 }
+    if (prev.ts && Date.now() - prev.ts < 30 * 60 * 1000) return
+    const lr = await fetch(base + 'assets-list.json', { cache: 'no-store' })
+    if (!lr.ok) return
+    const list = await lr.json()
+    if (!Array.isArray(list) || !list.length) return
+    const hr = await fetch(base, { cache: 'no-store' })
+    const html = hr.ok ? await hr.text() : ''
+    const tags = {}
+    await Promise.all(list.map(async (p) => {
+      try {
+        const res = await fetch(new URL(p, base).href, { method: 'HEAD', cache: 'no-store' })
+        if (res.ok) tags[p] = res.headers.get('etag') || res.headers.get('last-modified') || String(res.headers.get('content-length') || '')
+      } catch {}
+    }))
+    const keys = Object.keys(tags).sort()
+    const gen = hash(html + '|' + keys.map((k) => k + ':' + tags[k]).join('|'))
+    const moved = !!prev.gen && Object.keys(prev.tags || {}).length > 0 && prev.gen !== gen
+    await writeMeta('__audit', { gen, tags, ts: Date.now() })
+    if (moved) {
+      const ks = await caches.keys()
+      await Promise.all(ks.filter((k) => k.indexOf('qlms-shell-') === 0 || k.indexOf('qlms-assets-') === 0).map((k) => caches.delete(k)))
+    }
+  } catch {}
+}
 // Every cache handle is opened through these, so a request that arrives while the deploy fingerprint is
 // still being read waits for the right names instead of filling the fallback cache.
 const openShell = () => deployReady.then(() => caches.open(SHELL))
@@ -76,6 +110,9 @@ const precacheAll = async () => {
   } catch { /* offline: next install */ }
 
 }
+self.addEventListener('activate', () => { setTimeout(() => { auditAssets() }, 4000) })
+// Also check on every start of the worker: a device that opens the app days later still sees a new deploy.
+setTimeout(() => { auditAssets() }, 6000)
 self.addEventListener('install', (e) => {
   e.waitUntil(deployReady.then(precacheAll).catch(() => {}))
   self.skipWaiting()
