@@ -118,6 +118,7 @@
     var trs=document.querySelectorAll('#rows tr');
     trs.forEach(function(tr){
       var r=tr._row;
+      if(!r) return;
       var a1=r.t1||0,a2=r.t2||0,b1=r.s1||0,b2=r.s2||0;
       var st=a1+a2, ss=b1+b2, all=st+ss;
       tr.querySelector('.cT').textContent=fmt(st);
