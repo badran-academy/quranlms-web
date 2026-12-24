@@ -1,4 +1,5 @@
 {
- "id": "20358ba14a49",
- "files": 45
+ "id": "5876ba440b50",
+ "files": 45,
+ "note": "content hash of index.html + every file in assets-list.json; written by the build-id workflow"
 }
