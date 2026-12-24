@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>أداة تحريك الفم — بدران</title>
+<style>
+  body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f7f4ea;color:#1f2937;margin:0;padding:14px}
+  h1{font-size:19px;margin:0 0 8px}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+  .card{background:#fff;border:1px solid #e5e0cf;border-radius:12px;padding:12px;margin-bottom:10px}
+  label{font-size:13px;color:#4b5563}
+  input[type=file]{font-size:13px}
+  input[type=range]{width:130px}
+  button{border:0;border-radius:10px;padding:8px 14px;font-size:14px;cursor:pointer}
+  .pri{background:#166534;color:#fff}
+  .sec{background:#efece0;color:#1f2937}
+  .dan{background:#fee2e2;color:#991b1b}
+  canvas{max-width:100%;background:#000;border-radius:10px}
+  .muted{color:#6b7280;font-size:13px}
+  .err{color:#b91c1c;font-size:13px}
+</style>
+</head>
+<body>
+<h1>أداة تحريك الفم</h1>
+<div class="muted" style="margin-bottom:10px">ارفع صورة الوش (فم مقفول) وصورة تانية (فم مفتوح)، وحطّ صوت الحلقة — الأداة تحرّك الفم مع الصوت وتطلعلك فيديو جاهز. كل حاجة بتشتغل على جهازك، مفيش رفع لأي سيرفر.</div>
+
+<div class="card">
+  <div class="row">
+    <label>صورة الفم المقفول <input type="file" id="closed" accept="image/*"></label>
+    <label>صورة الفم المفتوح <input type="file" id="open" accept="image/*"></label>
+  </div>
+  <div class="row">
+    <label>صوت الحلقة <input type="file" id="audio" accept="audio/*"></label>
+    <label>خلفية (اختياري) <input type="file" id="bg" accept="image/*"></label>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row">
+    <label>حساسية <input type="range" id="sens" min="0.5" max="6" step="0.1" value="2.2"></label>
+    <label>أقصى فتحة <input type="range" id="maxopen" min="0.2" max="1" step="0.05" value="0.9"></label>
+    <label>سرعة الرجوع <input type="range" id="release" min="0.05" max="0.6" step="0.05" value="0.25"></label>
+  </div>
+  <div class="row">
+    <button class="pri" id="play">تشغيل ومعاينة</button>
+    <button class="sec" id="rec">تسجيل الفيديو</button>
+    <button class="dan" id="stop">إيقاف</button>
+  </div>
+  <div id="msg"></div>
+</div>
+
+<div class="card">
+  <canvas id="cv" width="1080" height="1080"></canvas>
+  <div class="muted" style="margin-top:8px">لو عايز فيديو رأسي 1080×1920 غيّر المقاس من تحت.</div>
+  <div class="row" style="margin-top:6px">
+    <label>عرض <input id="cw" type="number" value="1080" style="width:80px"></label>
+    <label>طول <input id="ch" type="number" value="1080" style="width:80px"></label>
+    <button class="sec" id="size">تطبيق المقاس</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var cv = $('cv'), ctx = cv.getContext('2d');
+  var imgs = { closed:null, open:null, bg:null };
+  var audioEl = null, audioCtx = null, analyser = null, srcNode = null, dataArr = null;
+  var raf = null, rec = null, chunks = [], mouth = 0, mouthVel = 0;
+
+  function say(t, cls){ var m=$('msg'); m.textContent=''; if(!t) return; var d=document.createElement('div'); d.className=(cls||'muted'); d.textContent=t; m.appendChild(d); }
+
+  function loadImg(input, key){
+    input.onchange = function(){
+      var f = input.files && input.files[0]; if(!f) return;
+      var img = new Image();
+      img.onload = function(){ imgs[key] = img; draw(0); };
+      img.src = URL.createObjectURL(f);
+    };
+  }
+  loadImg($('closed'),'closed'); loadImg($('open'),'open'); loadImg($('bg'),'bg');
+
+  $('audio').onchange = function(){
+    var f = this.files && this.files[0]; if(!f) return;
+    if(audioEl){ audioEl.pause(); URL.revokeObjectURL(audioEl.src); }
+    audioEl = new Audio(URL.createObjectURL(f));
+    audioEl.crossOrigin = 'anonymous';
+    say('الصوت اتحمّل: '+f.name+' ('+Math.round(f.size/1024)+' ك.ب)');
+  };
+
+  $('size').onclick = function(){ cv.width = +$('cw').value || 1080; cv.height = +$('ch').value || 1080; draw(0); };
+
+  // draw one frame: background, then the face, then the mouth blended between the two images
+  function fitDraw(img, dx, dy, dw, dh){
+    if(!img) return;
+    var s = Math.min(dw/img.width, dh/img.height);
+    var w = img.width*s, h = img.height*s;
+    ctx.drawImage(img, dx + (dw-w)/2, dy + (dh-h)/2, w, h);
+  }
+
+  function draw(open){
+    var W = cv.width, H = cv.height;
+    ctx.fillStyle = '#000'; ctx.fillRect(0,0,W,H);
+    if(imgs.bg) fitDraw(imgs.bg, 0, 0, W, H);
+    // the closed face is the base; the open image is blended on top with alpha = mouth openness
+    fitDraw(imgs.closed || imgs.open, 0, 0, W, H);
+    if(imgs.open && imgs.closed && open > 0.01){
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, open);
+      fitDraw(imgs.open, 0, 0, W, H);
+      ctx.restore();
+    } else if(imgs.open && !imgs.closed){
+      fitDraw(imgs.open, 0, 0, W, H);
+    }
+    // a soft rim so it reads as "talking" even with one image
+    if(!imgs.closed || !imgs.open){
+      ctx.fillStyle = 'rgba(0,0,0,'+(0.12*open)+')';
+      ctx.fillRect(0, H*0.55, W, H*0.45);
+    }
+  }
+
+  function level(){
+    if(!analyser) return 0;
+    analyser.getByteTimeDomainData(dataArr);
+    var sum = 0;
+    for(var i=0;i<dataArr.length;i++){ var v = (dataArr[i]-128)/128; sum += v*v; }
+    return Math.sqrt(sum/dataArr.length);
+  }
+
+  function loop(){
+    var rms = level();
+    var target = Math.min(1, rms * (+$('sens').value) * 6);
+    target = Math.min(target, +$('maxopen').value);
+    var rel = +$('release').value;
+    if(target > mouth) mouth = target; else mouth += (target - mouth) * rel;
+    draw(mouth);
+    raf = requestAnimationFrame(loop);
+  }
+
+  $('play').onclick = function(){
+    if(!audioEl){ say('ارفع ملف صوت الأول.','err'); return; }
+    if(!imgs.closed && !imgs.open){ say('ارفع صورة الوش الأول.','err'); return; }
+    if(!audioCtx){
+      audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+      srcNode = audioCtx.createMediaElementSource(audioEl);
+      analyser = audioCtx.createAnalyser(); analyser.fftSize = 1024;
+      dataArr = new Uint8Array(analyser.fftSize);
+      srcNode.connect(analyser); analyser.connect(audioCtx.destination);
+    }
+    audioCtx.resume();
+    audioEl.currentTime = 0; audioEl.play();
+    if(!raf) loop();
+    say('شغال… الفم بيتحرك مع الصوت.');
+  };
+
+  $('rec').onclick = function(){
+    if(!audioEl){ say('ارفع ملف صوت الأول.','err'); return; }
+    if(!imgs.closed && !imgs.open){ say('ارفع صورة الوش الأول.','err'); return; }
+    $('play').onclick();
+    try{
+      var stream = cv.captureStream(30);
+      if(audioCtx && audioCtx.createMediaStreamDestination){
+        var dest = audioCtx.createMediaStreamDestination();
+        analyser.connect(dest);
+        dest.stream.getAudioTracks().forEach(function(t){ stream.addTrack(t); });
+      }
+      var mime = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].filter(function(m){return MediaRecorder.isTypeSupported(m)})[0];
+      rec = new MediaRecorder(stream, mime?{mimeType:mime, videoBitsPerSecond: 4000000}:undefined);
+      chunks = [];
+      rec.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = function(){
+        var blob = new Blob(chunks, {type:'video/webm'});
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'mouth-'+Date.now()+'.webm';
+        document.body.appendChild(a); a.click(); a.remove();
+        say('الفيديو اتحفظ ('+Math.round(blob.size/1024)+' ك.ب) — webm، يتحول mp4 بأي محول أو يترفع زي ما هو.');
+      };
+      rec.start(1000);
+      audioEl.onended = function(){ try{ rec.stop(); }catch(e){} };
+      say('بيسجل… سيب الصوت لحد ما يخلص.');
+    }catch(e){ say('التسجيل مش شغال في المتصفح ده: '+e.message,'err'); }
+  };
+
+  $('stop').onclick = function(){
+    if(audioEl) audioEl.pause();
+    if(rec && rec.state === 'recording'){ try{ rec.stop(); }catch(e){} }
+    if(raf){ cancelAnimationFrame(raf); raf = null; }
+    say('وقف.');
+  };
+
+  draw(0);
+})();
+</script>
+</body>
+</html>
