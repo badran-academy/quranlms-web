@@ -60,9 +60,21 @@
       orig(SUPA + '/rest/v1/memberships?select=role&profile_id=eq.' + s.user.id + '&active=eq.true', {
         headers: { apikey: KEY, Authorization: 'Bearer ' + s.access_token }
       }).then(function (r) { return r.json(); }).then(function (rows) {
-        if (!rows || !rows.some(function (m) { return m.role === 'admin' || m.role === 'supervisor'; })) return;
-        if (document.getElementById('qf-viol-link')) return;
+        if (!rows || !rows.length) return;
+        var staff = rows.some(function (m) { return ['admin','supervisor','teacher','assistant'].indexOf(m.role) > -1; });
+        var admin = rows.some(function (m) { return m.role === 'admin' || m.role === 'supervisor'; });
         var nav = document.querySelector('nav, aside, .sidebar, .menu') || document.body;
+        // the grades sheet is for everyone who teaches
+        if (staff && !document.getElementById('qf-grades-link')) {
+          var g = document.createElement('a');
+          g.id = 'qf-grades-link';
+          g.href = './grades.html';
+          g.textContent = '🧮 كشف الدرجات';
+          g.style.cssText = 'display:block;margin:6px 0;padding:8px 10px;border-radius:10px;background:#efece0;color:#1f2937;text-decoration:none;font-size:14px';
+          nav.appendChild(g);
+        }
+        if (!admin) return;
+        if (document.getElementById('qf-viol-link')) return;
         if (!document.getElementById('qf-certs-link')) {
           var c = document.createElement('a');
           c.id = 'qf-certs-link';
