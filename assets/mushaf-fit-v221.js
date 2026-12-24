@@ -257,7 +257,7 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
 (function () {
   try {
     var KEY = 'qb_img';
-    function on() { try { return localStorage.getItem(KEY) !== '0'; } catch (e) { return true; } }
+    function on() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
     function sync() {
       var hosts = document.querySelectorAll('[data-qbc]');
       for (var i = 0; i < hosts.length; i++) {
@@ -299,7 +299,7 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
   try {
     if (!/[?&]app=mushaf/.test(location.search)) return;
     var KEY = 'qb_img';
-    function on() { try { return localStorage.getItem(KEY) !== '0'; } catch (e) { return true; } }
+    function on() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
     function inject() {
       try {
         if (document.getElementById('qb-imgitem')) return;
