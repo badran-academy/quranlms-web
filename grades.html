@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>كشف الدرجات — أكاديمية بدران</title>
+<style>
+  :root{--line:#c9c2ad;--ink:#1f2937}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f7f4ea;color:var(--ink);margin:0;padding:14px}
+  h1{font-size:19px;margin:0 0 4px}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  .bar input{border:1px solid #ddd6c2;border-radius:9px;padding:7px 9px;font-size:14px}
+  .bar input.num{width:70px;text-align:center}
+  button{border:0;border-radius:10px;padding:8px 13px;font-size:14px;cursor:pointer}
+  .pri{background:#166534;color:#fff}
+  .sec{background:#efece0;color:#1f2937}
+  .muted{color:#6b7280;font-size:13px}
+  .err{color:#b91c1c;font-size:14px;margin:8px 0}
+  .sheet{background:#fff;border:1px solid #e5e0cf;border-radius:12px;padding:14px}
+  .head{text-align:center;margin-bottom:8px}
+  .head .t{font-size:18px;font-weight:700}
+  .head .a{font-size:14px;color:#374151;margin-top:2px}
+  .meta{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;font-size:13px;color:#374151;margin:8px 0}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{border:1px solid var(--line);padding:4px 5px;text-align:center}
+  th{background:#f3efe2;font-weight:700;font-size:12.5px}
+  td.name{text-align:right;padding-right:8px;min-width:140px}
+  td input{width:100%;border:0;background:transparent;text-align:center;font-size:13px;padding:2px 0;font-family:inherit}
+  td input:focus{outline:2px solid #bbf7d0;border-radius:4px}
+  td.sum{font-weight:700;background:#faf8f0}
+  tfoot td{font-weight:700;background:#f3efe2}
+  .grp{background:#eef2e6}
+  @media print{
+    body{background:#fff;padding:0}
+    .bar,.hint{display:none!important}
+    .sheet{border:0;border-radius:0;padding:0}
+    table{font-size:12px}
+    td input{border:0}
+    @page{size:A4 landscape;margin:10mm}
+  }
+</style>
+</head>
+<body>
+<div class="bar">
+  <b style="font-size:15px">كشف الدرجات</b>
+  <input id="title" value="كنترول تقدير القرآن الكريم" style="width:230px" placeholder="عنوان الكشف">
+  <input id="class" placeholder="الصف / المجموعة" style="width:150px">
+  <input id="term" placeholder="الفصل الدراسي" style="width:130px">
+  <span class="muted">درجة التحريري</span><input id="maxT" class="num" value="40">
+  <span class="muted">درجة الشفوي</span><input id="maxS" class="num" value="10">
+  <button class="pri" id="save">حفظ</button>
+  <button class="sec" id="print">طباعة / PDF</button>
+</div>
+<div id="msg"></div>
+<div class="sheet">
+  <div class="head">
+    <div class="t" id="hTitle">كنترول تقدير القرآن الكريم</div>
+    <div class="a" id="hAcad">أكاديمية بدران لإتقان القرآن</div>
+    <div class="meta">
+      <span>مادة: القرآن الكريم</span>
+      <span id="hClass">الصف: —</span>
+      <span id="hTerm">الفصل الدراسي: —</span>
+    </div>
+  </div>
+  <table id="tbl">
+    <thead>
+      <tr>
+        <th rowspan="2" style="width:38px">م</th>
+        <th rowspan="2">اسم الطالب</th>
+        <th colspan="3" class="grp">التحريري</th>
+        <th colspan="3" class="grp">الشفوي</th>
+        <th rowspan="2" style="width:80px">المجموع</th>
+      </tr>
+      <tr>
+        <th style="width:62px">١</th><th style="width:62px">٢</th><th style="width:70px">المجموع</th>
+        <th style="width:62px">١</th><th style="width:62px">٢</th><th style="width:70px">المجموع</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+    <tfoot>
+      <tr><td colspan="2">المجموع العام</td><td colspan="3" id="fT">0</td><td colspan="3" id="fS">0</td><td id="fA">0</td></tr>
+    </tfoot>
+  </table>
+</div>
+<div class="muted hint" style="margin-top:10px">التحريري والشفوي كل واحد عمودين، والمجموع بيتكتب جنبه. الأرقام بتتحسب لوحدها، و«طباعة / PDF» بيطلع ورقة نضيفة من غير الأزرار.</div>
+<script>
+(function(){
+  var SUPA='https://cepwwgtnfefljgwmrwma.supabase.co';
+  var KEY='sb_publishable_DMd9EaBCYomsCtVw2Xfv7g_u66hJ01q';
+  function session(){try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('-auth-token')>=0){var v=JSON.parse(localStorage.getItem(k));var s=v&&(v.access_token?v:v.currentSession||v.session);if(s&&s.access_token)return s}}}catch(e){}return null}
+  var S=session();
+  function hdr(extra){var h={apikey:KEY,Authorization:'Bearer '+(S?S.access_token:KEY)};if(extra)Object.assign(h,extra);return h}
+  function say(t,cls){var m=document.getElementById('msg');m.textContent='';if(!t)return;var d=document.createElement('div');d.className=(cls||'muted');d.textContent=t;m.appendChild(d)}
+  async function api(path,opt){var r=await fetch(SUPA+path,Object.assign({headers:hdr()},opt||{}));var t=await r.text();if(!r.ok)throw new Error(r.status+' '+(t||'').slice(0,140));return t?JSON.parse(t):null}
+  var ACAD=null, STUDENTS=[], SHEET=null;
+
+  function num(v){var n=parseFloat(String(v==null?'':v).replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)}));return isNaN(n)?null:n}
+  function fmt(n){return n==null?'':(Math.round(n*100)/100).toString()}
+
+  function cellInput(r,key){
+    var inp=document.createElement('input');
+    inp.type='number'; inp.step='0.25'; inp.min='0';
+    inp.value = r[key]==null?'':r[key];
+    inp.oninput=function(){ r[key]= num(inp.value); recompute(); };
+    return inp;
+  }
+
+  function recompute(){
+    var tT=0,tS=0,tA=0;
+    var trs=document.querySelectorAll('#rows tr');
+    trs.forEach(function(tr){
+      var r=tr._row;
+      var a1=r.t1||0,a2=r.t2||0,b1=r.s1||0,b2=r.s2||0;
+      var st=a1+a2, ss=b1+b2, all=st+ss;
+      tr.querySelector('.cT').textContent=fmt(st);
+      tr.querySelector('.cS').textContent=fmt(ss);
+      tr.querySelector('.cA').textContent=fmt(all);
+      tT+=st; tS+=ss; tA+=all;
+    });
+    document.getElementById('fT').textContent=fmt(tT)||'0';
+    document.getElementById('fS').textContent=fmt(tS)||'0';
+    document.getElementById('fA').textContent=fmt(tA)||'0';
+  }
+
+  function rowEl(r,idx){
+    var tr=document.createElement('tr'); tr._row=r;
+    var tdN=document.createElement('td'); tdN.textContent=idx+1;
+    var tdName=document.createElement('td'); tdName.className='name'; tdName.textContent=r.name||'';
+    tr.appendChild(tdN); tr.appendChild(tdName);
+    [['t1'],['t2']].forEach(function(k){var td=document.createElement('td');td.appendChild(cellInput(r,k[0]));tr.appendChild(td)});
+    var tdT=document.createElement('td'); tdT.className='sum cT'; tr.appendChild(tdT);
+    [['s1'],['s2']].forEach(function(k){var td=document.createElement('td');td.appendChild(cellInput(r,k[0]));tr.appendChild(td)});
+    var tdS=document.createElement('td'); tdS.className='sum cS'; tr.appendChild(tdS);
+    var tdA=document.createElement('td'); tdA.className='sum cA'; tr.appendChild(tdA);
+    return tr;
+  }
+
+  function render(){
+    var body=document.getElementById('rows'); body.textContent='';
+    STUDENTS.forEach(function(st,i){
+      var r=(SHEET && SHEET.rows||[]).filter(function(x){return x.id===st.id})[0] || {id:st.id,name:st.full_name,t1:null,t2:null,s1:null,s2:null};
+      body.appendChild(rowEl(r,i));
+    });
+    if(!STUDENTS.length){ var tr=document.createElement('tr'); var td=document.createElement('td'); td.colSpan=9; td.className='muted'; td.textContent='مفيش طلاب في الأكاديمية.'; tr.appendChild(td); body.appendChild(tr); }
+    recompute();
+  }
+
+  function meta(){
+    document.getElementById('hTitle').textContent=document.getElementById('title').value||'كنترول تقدير القرآن الكريم';
+    var c=document.getElementById('class').value, t=document.getElementById('term').value;
+    document.getElementById('hClass').textContent='الصف: '+(c||'—');
+    document.getElementById('hTerm').textContent='الفصل الدراسي: '+(t||'—');
+  }
+
+  async function load(){
+    if(!S){ say('محتاج تسجل دخول من التطبيق الأول.','err'); return; }
+    try{
+      var me=await api('/rest/v1/memberships?select=academy_id,role&profile_id=eq.'+S.user.id+'&active=eq.true');
+      if(!me||!me.length){ say('حسابك مش مربوط بأكاديمية.','err'); return; }
+      ACAD=me[0].academy_id;
+      STUDENTS=await api('/rest/v1/students?select=id,full_name,archived_at&academy_id=eq.'+ACAD+'&order=full_name.asc&limit=400') || [];
+      STUDENTS=STUDENTS.filter(function(s){return !s.archived_at});
+      try{
+        var sh=await api('/rest/v1/grade_sheets?select=*&academy_id=eq.'+ACAD+'&title=eq.'+encodeURIComponent(document.getElementById('title').value));
+        if(sh&&sh[0]){ SHEET=sh[0]; if(SHEET.class_label)document.getElementById('class').value=SHEET.class_label; if(SHEET.term_label)document.getElementById('term').value=SHEET.term_label; }
+      }catch(e){}
+      render(); meta();
+    }catch(e){ say('مش قادر أقرأ الطلاب: '+e.message,'err'); }
+  }
+
+  async function save(){
+    if(!S||!ACAD) return;
+    var rows=[];
+    document.querySelectorAll('#rows tr').forEach(function(tr){ if(tr._row) rows.push(tr._row); });
+    var body={academy_id:ACAD,title:document.getElementById('title').value||'كنترول تقدير القرآن الكريم',class_label:document.getElementById('class').value||null,term_label:document.getElementById('term').value||null,rows:rows,created_by:S.user.id,updated_at:new Date().toISOString()};
+    try{
+      await api('/rest/v1/grade_sheets?on_conflict=academy_id,title',{method:'POST',headers:hdr({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify(body)});
+      say('اتحفظ ✓');
+      setTimeout(function(){say('')},2500);
+    }catch(e){ say('الحفظ فشل: '+e.message,'err'); }
+  }
+
+  document.getElementById('save').onclick=save;
+  document.getElementById('print').onclick=function(){ meta(); window.print(); };
+  ['title','class','term'].forEach(function(id){ document.getElementById(id).addEventListener('input',meta); });
+  load();
+})();
+</script>
+</body>
+</html>
