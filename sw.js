@@ -1,8 +1,43 @@
 // Offline-friendly cache: hashed static files are cached forever (fast repeat loads on a weak connection).
 // The page shell is served from the saved copy and refreshed in the background. Database data is never cached.
 // Shell and hashed bundles are cached separately, so an app update only drops the tiny shell and keeps the big unchanged bundles (see main.jsx).
-const SHELL = 'qlms-shell-v237'
-const ASSETS = 'qlms-assets-v237'
+// Cache names follow the live deploy instead of a number typed by hand. index.html and assets-list.json are
+// rewritten on every deploy, so a fingerprint of the two changes whenever anything ships; a device that opens
+// once after a deploy lands in a brand-new cache and the old one is dropped in activate. The typed fallback is
+// only used when the network is unreachable before the first successful start.
+const FALLBACK_VER = 'v238'
+let SHELL = 'qlms-shell-' + FALLBACK_VER
+let ASSETS = 'qlms-assets-' + FALLBACK_VER
+const META = 'qlms-meta-v1'
+const deployReady = (async () => {
+  const base = self.registration.scope
+  const get = (u) => Promise.race([
+    fetch(u, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')),
+    new Promise((res) => setTimeout(() => res(''), 2500))
+  ]).catch(() => '')
+  try {
+    const [h, l] = await Promise.all([get(base), get(base + 'assets-list.json')])
+    if (h) {
+      const src = h + '|' + l
+      let x = 5381
+      for (let i = 0; i < src.length; i++) x = ((x * 33) ^ src.charCodeAt(i)) >>> 0
+      const id = x.toString(36)
+      SHELL = 'qlms-shell-' + id
+      ASSETS = 'qlms-assets-' + id
+      try { const m = await caches.open(META); await m.put(base + '__deploy', new Response(id)) } catch {}
+      return
+    }
+  } catch {}
+  try {
+    const m = await caches.open(META)
+    const r = await m.match(base + '__deploy')
+    if (r) { const id = await r.text(); if (id) { SHELL = 'qlms-shell-' + id; ASSETS = 'qlms-assets-' + id } }
+  } catch {}
+})()
+// Every cache handle is opened through these, so a request that arrives while the deploy fingerprint is
+// still being read waits for the right names instead of filling the fallback cache.
+const openShell = () => deployReady.then(() => caches.open(SHELL))
+const openAssets = () => deployReady.then(() => caches.open(ASSETS))
 // Printed edition page images: kept in their own cache so an app update never wipes a downloaded edition.
 const PAPER = 'qb-paper-v1'
 // Save the page shell at install, so a later open never has to wait for the network (slow LTE used to end on the "no connection" screen).
@@ -42,11 +77,11 @@ const precacheAll = async () => {
 
 }
 self.addEventListener('install', (e) => {
-  e.waitUntil(precacheAll().catch(() => {}))
+  e.waitUntil(deployReady.then(precacheAll).catch(() => {}))
   self.skipWaiting()
 })
 self.addEventListener('activate', (e) => e.waitUntil(
-  caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== SHELL && k !== ASSETS && k !== PAPER && k !== 'quran-fonts-v1').map((k) => caches.delete(k)))).then(() => self.clients.claim())
+  deployReady.then(() => caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== SHELL && k !== ASSETS && k !== PAPER && k !== META && k !== 'quran-fonts-v1').map((k) => caches.delete(k))))).then(() => self.clients.claim())
 ))
 self.addEventListener('fetch', (e) => {
   const r = e.request, u = new URL(r.url)
@@ -70,7 +105,7 @@ self.addEventListener('fetch', (e) => {
   }
   // Same-origin images (logos / icons): cache after the first load so the home screen and splash look right offline.
   if (/\.(png|svg|webp)$/.test(u.pathname)) {
-    e.respondWith(caches.open(ASSETS).then(async (c) => {
+    e.respondWith(openAssets().then(async (c) => {
       const hit = await c.match(r); if (hit) return hit
       try { const res = await fetch(r); if (res.ok) c.put(r, res.clone()); return res } catch { return Response.error() }
     }))
@@ -82,7 +117,7 @@ self.addEventListener('fetch', (e) => {
   // on the following open without touching this file.
   if (u.pathname.includes('/assets/tafsir/')) {
     e.respondWith((async () => {
-      const c = await caches.open(ASSETS)
+      const c = await openAssets()
       const key = new Request(u.origin + u.pathname)
       const offline = () => new Response('{"offline":true}', { status: 503, headers: { 'content-type': 'application/json' } })
       if (/\/index\.json$/.test(u.pathname)) {
@@ -100,14 +135,14 @@ self.addEventListener('fetch', (e) => {
     return
   }
   if (u.pathname.includes('/assets/')) {
-    e.respondWith(caches.open(ASSETS).then(async (c) => {
+    e.respondWith(openAssets().then(async (c) => {
       const hit = await c.match(r); if (hit) return hit
       const res = await fetch(r); if (res.ok) c.put(r, res.clone()); return res
     }))
   } else if (r.mode === 'navigate') {
     // Page shell: show the saved copy at once. In the background fetch the new shell AND the bundles it needs, and only then replace the saved
     // copy, so the next open never waits on the network for a file it does not have (the app reloads itself once for a new version, see main.jsx).
-    e.respondWith(caches.open(SHELL).then(async (c) => {
+    e.respondWith(openShell().then(async (c) => {
       const hit = await c.match(r)
       // A saved shell is only usable if every bundle it asks for is still in the cache; otherwise it
       // would boot into a dead module fetch and a blank screen. Stale shell -> go to the network.
