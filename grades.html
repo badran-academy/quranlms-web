@@ -39,9 +39,16 @@
     td input{border:0}
     @page{size:A4 landscape;margin:10mm}
   }
+
+  #gate{display:none;background:#fff;border:1px solid #e5e0cf;border-radius:12px;padding:22px;text-align:center;font-size:15px;color:#374151;max-width:520px;margin:40px auto}
+  body.checking .bar, body.checking #msg, body.checking .sheet, body.checking .hint,
+  body.denied .bar, body.denied #msg, body.denied .sheet, body.denied .hint{display:none!important}
+  body.checking #gate, body.denied #gate{display:block}
+  body.denied #gate{color:#b91c1c;font-weight:700}
 </style>
 </head>
-<body>
+<body class="checking">
+<div id="gate">بيتحقق من الصلاحية…</div>
 <div class="bar">
   <b style="font-size:15px">كشف الدرجات</b>
   <input id="title" value="كنترول تقدير القرآن الكريم" style="width:230px" placeholder="عنوان الكشف">
@@ -153,12 +160,21 @@
     document.getElementById('hTerm').textContent='الفصل الدراسي: '+(t||'—');
   }
 
+  function deny(msg){
+    document.body.classList.remove('checking');
+    document.body.classList.add('denied');
+    var g=document.getElementById('gate'); if(g) g.textContent=msg;
+  }
   async function load(){
-    if(!S){ say('محتاج تسجل دخول من التطبيق الأول.','err'); return; }
+    if(!S){ deny('محتاج تسجل دخول من التطبيق الأول.'); return; }
     try{
       var me=await api('/rest/v1/memberships?select=academy_id,role&profile_id=eq.'+S.user.id+'&active=eq.true');
-      if(!me||!me.length){ say('حسابك مش مربوط بأكاديمية.','err'); return; }
-      ACAD=me[0].academy_id;
+      if(!me||!me.length){ deny('حسابك مش مربوط بأكاديمية.'); return; }
+      var STAFF=['teacher','assistant','supervisor','admin'];
+      var mine=me.filter(function(m){ return STAFF.indexOf(m.role)>=0; });
+      if(!mine.length){ deny('الصفحة دي للطاقم بس (معلم / معلم مراجعة / مشرف / مدير). حسابك مش من الطاقم.'); return; }
+      document.body.classList.remove('checking');
+      ACAD=mine[0].academy_id;
       STUDENTS=await api('/rest/v1/students?select=id,full_name,archived_at&academy_id=eq.'+ACAD+'&order=full_name.asc&limit=400') || [];
       STUDENTS=STUDENTS.filter(function(s){return !s.archived_at});
       try{
