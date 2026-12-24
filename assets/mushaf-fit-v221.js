@@ -34,7 +34,7 @@ function SpSheet({onClose:e,go:t}){let[n,r]=(0,U.useState)(QSP.list());(0,U.useE
 
 ;(function(){
   var KEY='qb_paper', CACHE='qb-paper-v1', TOTAL=604;
-  function on(){try{return localStorage.getItem(KEY)!=='0'}catch(e){return true}}
+  function on(){try{return localStorage.getItem(KEY)==='1'}catch(e){return false}}
   function url(n){return 'pages/madinah-1441/p'+('00'+n).slice(-3)+'.webp'}
   function warm(n){try{fetch(url(n),{cache:'force-cache'}).catch(function(){})}catch(e){}}
   window.__qbPaperOn=on;
