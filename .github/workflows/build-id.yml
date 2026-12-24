@@ -1,0 +1,45 @@
+name: build-id
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - build-id.json
+permissions:
+  contents: write
+concurrency:
+  group: build-id
+  cancel-in-progress: true
+jobs:
+  stamp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compute the deploy generation
+        run: |
+          python3 - <<'PY'
+          import json, hashlib, pathlib
+          root = pathlib.Path('.')
+          files = json.loads((root / 'assets-list.json').read_text())
+          h = hashlib.sha256()
+          h.update(('index.html:' + hashlib.sha256((root / 'index.html').read_bytes()).hexdigest()).encode())
+          for p in sorted(files):
+              fp = root / p
+              digest = hashlib.sha256(fp.read_bytes()).hexdigest() if fp.is_file() else 'missing'
+              h.update(('\n' + p + ':' + digest).encode())
+          bid = h.hexdigest()[:12]
+          out = {'id': bid, 'files': len(files), 'note': 'content hash of index.html + every file in assets-list.json; written by the build-id workflow'}
+          (root / 'build-id.json').write_text(json.dumps(out, indent=1) + '\n')
+          print('build id', bid)
+          PY
+      - name: Commit when it moved
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add build-id.json
+          if git diff --cached --quiet; then
+            echo "build-id unchanged"
+          else
+            ID=$(python3 -c "import json;print(json.load(open('build-id.json'))['id'])")
+            git commit -m "build-id: $ID"
+            git push
+          fi
