@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preload" as="image" href="icon-192.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="preconnect" href="https://cepwwgtnfefljgwmrwma.supabase.co" crossorigin />
+    <link rel="dns-prefetch" href="https://cepwwgtnfefljgwmrwma.supabase.co" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#0f766e" />
+    <title>أكاديمية بدران</title>
+    <script>
+      /* Keep the mushaf recitation alive across a background/foreground trip (web, not the APK).
+         The player uses detached Audio objects, so we track them: when the page is hidden we remember
+         which one was playing and where; when it comes back we resume THAT one at THAT position instead
+         of letting the app fall back to a guessed ayah. Inside the Android app the native bridge
+         (window.AndroidAudio) owns this, so we stay out of its way. */
+      (function(){
+        try{
+          var auds=[], last=null;
+          var Native=window.Audio;
+          if(Native){
+            var Wrapped=function(u){
+              var a=new Native(u);
+              try{ auds.push(a);
+                a.addEventListener('play',function(){ last=a; });
+              }catch(e){}
+              return a;
+            };
+            Wrapped.prototype=Native.prototype;
+            window.Audio=Wrapped;
+          }
+          var saved=null;
+          document.addEventListener('visibilitychange',function(){
+            try{
+              if(window.AndroidAudio&&window.AndroidAudio.takeoverState) return;
+              if(document.hidden){
+                saved=null;
+                if(last&&!last.paused&&last.currentSrc){ saved={el:last,t:last.currentTime}; }
+                return;
+              }
+              if(!saved||!saved.el) return;
+              var el=saved.el;
+              if(!el.paused) return;
+              if(el.currentTime+0.35<saved.t){ try{ el.currentTime=saved.t; }catch(e){} }
+              var p=el.play();
+              if(p&&p.catch) p.catch(function(){});
+            }catch(e){}
+          },false);
+        }catch(e){}
+      })();
+    </script>
+  <style>#splash{color:#14532d;background:#f3eee4;flex-direction:column;justify-content:center;align-items:center;gap:14px;min-height:100vh;font-family:system-ui,sans-serif;display:flex}#splash img{border-radius:20px;width:84px;height:84px}#splash b{font-size:20px}#splash i{background:#d9d2bf;border-radius:2px;width:120px;height:4px;display:block;position:relative;overflow:hidden}#splash i:after{content:"";background:#15803d;border-radius:2px;width:40%;animation:1s ease-in-out infinite alternate sp;position:absolute;inset:0 auto 0 0}@keyframes sp{to{transform:translate(150%)}}</style>
+    <script>
+      (function(){
+        var shown=false;
+        function fail(msg,head){
+          if(shown)return; shown=true;
+          var s=document.getElementById('splash'); if(s) s.style.display='none';
+          var d=document.createElement('div'); d.id='qf-boot-fail';
+          d.setAttribute('style','position:fixed;inset:0;background:#f3eee4;color:#14532d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-family:system-ui,sans-serif;z-index:99999;direction:rtl');
+          d.innerHTML='<b style="font-size:19px">'+(head||'الصفحة محتاجة تحديث')+'</b><div style="font-size:15px;line-height:1.6;color:#3f3f46">'+msg+'</div>';
+          var b=document.createElement('button');
+          b.textContent='تحديث'; b.setAttribute('style','font:inherit;font-size:17px;padding:12px 34px;border:0;border-radius:12px;background:#15803d;color:#fff;cursor:pointer');
+          b.onclick=function(){ location.reload() };
+          d.appendChild(b); document.body.appendChild(d);
+        }
+        window.addEventListener('error', function(e){
+          var t=e.target;
+          if(t&&t!==window&&(t.tagName==='SCRIPT'||(t.tagName==='LINK'&&/modulepreload|stylesheet/i.test(t.getAttribute('rel')||'')))) fail('ملف من التطبيق ما نزلش. اضغط تحديث وهيرجع يشتغل.');
+          else if(t===window&&e.message&&/import|module|chunk/i.test(e.message)) fail('ملف من التطبيق ما نزلش. اضغط تحديث وهيرجع يشتغل.');
+        }, true);
+        function fmt(e){
+          var err=(e&&e.error)||(e&&e.reason)||null;
+          var m=(e&&e.message)||(err&&err.message)||'';
+          var out=[];
+          if(err&&err.name) out.push(err.name);
+          if(m) out.push(m);
+          var f=(e&&e.filename)||'';
+          if(f) out.push(String(f).split('/').pop()+':'+((e&&e.lineno)||0));
+          var st=(err&&err.stack)?String(err.stack).split('\n'):[];
+          if(st.length>1&&st[1]) out.push(st[1].trim().slice(0,90));
+          return out.join(' · ')||('unknown · '+location.pathname+location.search);
+        }
+        function crashLine(msg){
+          var d=document.getElementById('qf-boot-fail');
+          if(!d) return;
+          var t=d.querySelector('[data-tech]');
+          if(!t){ t=document.createElement('div'); t.setAttribute('data-tech','1'); t.setAttribute('style','font-size:11px;color:#7a7a7a;max-width:320px;word-break:break-word;margin-top:6px'); d.appendChild(t) }
+          var txt=String(msg||'');
+          if(txt==='Script error.') txt='Script error (cross-origin, no details)';
+          t.textContent=txt.slice(0,240);
+        }
+        window.addEventListener('error', function(e){
+          if(e&&e.target&&e.target!==window) return;
+          var m=(e&&(e.message||(e.error&&e.error.message)))||'';
+          if(!m) return;
+          setTimeout(function(){
+            var r=document.getElementById('root');
+            var empty=!r||r.children.length===0;
+            if(empty||document.getElementById('qf-boot-fail')){ fail('اضغط تحديث. ولو رجع تاني ابعت صورة الشاشة دي.','حصل خطأ في التطبيق'); crashLine(fmt(e)) }
+          },800);
+        }, true);
+        window.addEventListener('unhandledrejection', function(e){
+          var m=String((e.reason&&(e.reason.message||e.reason))||'');
+          if(!m) return;
+          if(/dynamically imported module|module script failed|ChunkLoadError|Loading chunk|Importing a module/i.test(m)) return;
+          setTimeout(function(){
+            var r=document.getElementById('root');
+            var empty=!r||r.children.length===0;
+            if(empty||document.getElementById('qf-boot-fail')){ fail('اضغط تحديث. ولو رجع تاني ابعت صورة الشاشة دي.','حصل خطأ في التطبيق'); crashLine(fmt(e)) }
+          },800);
+        });
+        window.addEventListener('unhandledrejection', function(e){
+          var m=String((e.reason&&(e.reason.message||e.reason))||'');
+          if(/dynamically imported module|module script failed|ChunkLoadError|Loading chunk|Importing a module/i.test(m)) fail('ملف من التطبيق ما نزلش. اضغط تحديث وهيرجع يشتغل.');
+        });
+        var ticks=0, empties=0, mounted=false;
+        var watch=setInterval(function(){
+          ticks++;
+          var r=document.getElementById('root');
+          if(r){
+            if(!document.getElementById('splash')) mounted=true;
+            var empty=r.children.length===0;
+            empties = (mounted && empty) ? empties+1 : 0;
+            if(empties>=2 && !document.getElementById('qf-boot-fail')){ fail('اضغط تحديث. ولو رجع تاني ابعت صورة الشاشة دي.','حصل خطأ في التطبيق'); crashLine('no-error · '+location.pathname+location.search); clearInterval(watch) }
+          }
+          if(ticks>20) clearInterval(watch);
+        },3000);
+        setTimeout(function(){
+          var sp=document.getElementById('splash');
+          if(sp&&sp.offsetParent!==null) fail('التطبيق واخد وقت أطول من المعتاد. اضغط تحديث.');
+        }, 12000);
+      })();
+    </script>
+    <script type="module" crossorigin src="./assets/index-v210.js?v=212"></script>
+    <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BLXQ4ufn.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-react-D0RUMPTR.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-supabase-CJ_NMJDM.js">
+    <link rel="modulepreload" crossorigin href="./assets/supabase-core.js">
+    <link rel="modulepreload" crossorigin href="./assets/lib-v155.js">
+    <link rel="modulepreload" crossorigin href="./assets/night-CFUWCdgY.js">
+    <link rel="modulepreload" crossorigin href="./assets/hifzrem-Bb8n5aHY.js">
+    <link rel="modulepreload" crossorigin href="./assets/autocache-v155.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-C42rmgmg.css">
+  <style id="hdrfit">
+/* Phone header fit: one compact row — menu, academy name with the role under it, then the actions at one size. */
+@media (max-width:600px){
+  .top{flex-wrap:nowrap;row-gap:0;column-gap:4px;padding:8px;align-items:center;align-content:center}
+  .top::before{display:none}
+  .top>.menubtn,.top>.brandlogo{order:0;flex:0 0 auto}
+  .top>.brandcol{order:0;flex:1 1 auto;min-width:104px;overflow:hidden}
+  .top>*:not(.menubtn):not(.brandcol):not(.brandlogo){order:0;flex:0 0 auto}
+  .top h1{font-size:15px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .top .roleline{font-size:11px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;opacity:.9}
+  /* one size for every control in the row */
+  .top>.menubtn,.top .topicon,.top .nightbtn,.top>span:not(.brandcol){
+    height:36px;min-height:36px;min-width:36px;padding:0 9px;border-radius:9px;
+    display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;font-size:13px;line-height:1}
+  .top .topicon{padding:0 8px!important}
+  .top .topicon svg{width:19px;height:19px}
+  .top .topicon[aria-label="messages"] svg{width:25px;height:19px}
+  .top>span:not(.brandcol){gap:0;padding:0;min-width:0;height:auto;background:none;box-shadow:none;border:0}
+  .top>span:not(.brandcol)>button{height:36px;min-height:36px;width:auto;max-width:none;padding:0 10px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;line-height:1}
+}
+</style>
+</head>
+  
+  <body><div id="root"><div id="splash"><img src="icon-192.png" alt="" width="84" height="84"><b>أكاديمية بدران</b><i></i></div></div><script src="./assets/qb-ui.js?v=212"></script>
+    <script>
+      /* Inside the app (Capacitor WebView) the native splash is already on screen, so the web splash is a second
+         image in a row and only delays the app. Hide it there; the browser keeps it. Hidden, not removed: the
+         boot watchdogs below use #splash to tell "still starting" from "nothing on screen". */
+      (function(){
+        try{
+          var cap = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
+          if (!cap && !/;\s*wv\)/.test(navigator.userAgent)) return;
+          var sp = document.getElementById('splash');
+          if (sp) sp.style.display = 'none';
+          document.body.style.background = '#f3eee4';
+          /* Second start screen: the mushaf page itself shows a green «مصحف بدران» screen for 2 seconds after
+             mount. Inside the app the native splash already covered the start, so mark it as seen and go
+             straight to the mushaf. The browser (Shaimaa's web build) keeps its splash unchanged. */
+          try{ sessionStorage.setItem('splash_done','1'); }catch(e2){}
+        }catch(e){}
+      })();
+      /* Never let a saved copy of sw.js hide a new version: a phone that opens once should get the newest shell
+         on that same open, not two opens later. */
+      try{ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(function(){}); }catch(e){}
+    </script>
+  <script src="./assets/claim-v209.js" defer></script>
+  <script src="./assets/policies-link.js?v=214" defer></script>
+  <script src="./assets/mushaf-guard.js?v=218" defer></script>
+  <script src="./assets/tafsir.js?v=224" defer></script>
+  <script src="./assets/messages-notice.js?v=2" defer></script>
+  <script src="./assets/call-rec.js?v=3" defer></script>
+  <script src="./assets/viol-jump.js?v=2" defer></script>
+  <script src="./assets/viol-log.js?v=3" defer></script>
+  <script src="./assets/call-notice.js?v=1" defer></script>
+</body>
+</html>
