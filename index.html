@@ -163,6 +163,11 @@
   .top .topicon[aria-label="messages"] svg{width:25px;height:19px}
   .top>span:not(.brandcol){gap:0;padding:0;min-width:0;height:auto;background:none;box-shadow:none;border:0}
   .top>span:not(.brandcol)>button{height:36px;min-height:36px;width:auto;max-width:none;padding:0 10px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;line-height:1}
+  /* On narrow English screens, wrap controls rather than clipping the role or the role switch. */
+  html[lang="en"] .top{flex-wrap:wrap;row-gap:4px}
+  html[lang="en"] .top>.brandcol{flex:1 0 104px;min-width:104px}
+  html[lang="en"] .top .roleline{white-space:normal;overflow-wrap:anywhere}
+  html[lang="en"] .top>span:not(.brandcol)>button[aria-label]{max-width:none!important;white-space:nowrap}
 }
 </style>
 </head>
