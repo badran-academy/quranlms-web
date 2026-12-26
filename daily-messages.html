@@ -67,7 +67,37 @@
   var myId=(me()&&me().me.id)||(s.user&&s.user.id);
   var start=new Date(); start.setHours(0,0,0,0);
   var iso=start.toISOString();
-  function get(path){ return fetch(BASE+'/rest/v1/'+path,{headers:H}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }); }
+  function sessionKey(){
+    try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(/^sb-.*-auth-token$/.test(k)) return k; } }catch(e){}
+    return null;
+  }
+  function refreshSession(){
+    var s2=session(); if(!s2||!s2.refresh_token) return Promise.reject(new Error('no_refresh'));
+    return fetch(BASE+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{'apikey':KEY,'content-type':'application/json'},body:JSON.stringify({refresh_token:s2.refresh_token})})
+      .then(function(r){ if(!r.ok) throw new Error('refresh_failed'); return r.json(); })
+      .then(function(j){
+        var k=sessionKey(); if(!k||!j||!j.access_token) throw new Error('refresh_failed');
+        try{
+          var cur=JSON.parse(localStorage.getItem(k)||'{}');
+          var inner=(cur&&cur.currentSession)?cur.currentSession:cur;
+          inner.access_token=j.access_token; inner.refresh_token=j.refresh_token||inner.refresh_token;
+          if(j.expires_in) inner.expires_at=Math.floor(Date.now()/1000)+j.expires_in;
+          if(cur&&cur.currentSession) cur.currentSession=inner; else cur=inner;
+          localStorage.setItem(k,JSON.stringify(cur));
+        }catch(e){ throw new Error('refresh_failed'); }
+        return j.access_token;
+      });
+  }
+  function get(path){
+    return fetch(BASE+'/rest/v1/'+path,{headers:H}).then(function(r){
+      if(r.status===401){ return refreshSession().then(function(tok){ H.authorization='Bearer '+tok; return fetch(BASE+'/rest/v1/'+path,{headers:H}); }); }
+      return r;
+    }).then(function(r){
+      if(r.status===401) throw new Error('expired');
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      return r.json();
+    });
+  }
   var qs='messages?select=id,sender_id,recipient_id,body,created_at,is_complaint,audio_path,image_path'
     +'&created_at=gte.'+encodeURIComponent(iso)
     +'&or=(sender_id.eq.'+myId+',recipient_id.eq.'+myId+')'
@@ -108,7 +138,16 @@
         });
       });
     });
-  }).catch(function(e){ fail('تعذر تحميل الرسائل: '+esc(e.message||'')); });
+  }).catch(function(e){
+    var m=String((e&&e.message)||'');
+    if(m==='expired'||m==='refresh_failed'||m==='no_refresh'){
+      fail('جلستك انتهت. افتح التطبيق تاني (هيسجّلك دخول من نفسه) وارجع للصفحة دي. <button id="again" style="margin-inline-start:8px">جرّب تاني</button>');
+      var b=document.getElementById('again'); if(b) b.addEventListener('click',function(){ location.reload(); });
+      return;
+    }
+    fail('تعذر تحميل الرسائل ('+esc(m)+'). <button id="again" style="margin-inline-start:8px">جرّب تاني</button>');
+    var b2=document.getElementById('again'); if(b2) b2.addEventListener('click',function(){ location.reload(); });
+  });
   // International form for wa.me, or '' when the stored number cannot be read confidently.
   // Local Egyptian numbers start with 0 and become 20 + the rest; 20/+20 stay; anything else
   // opens WhatsApp with no recipient rather than a wrong one.
